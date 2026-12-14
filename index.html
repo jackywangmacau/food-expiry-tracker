@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#10b981">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="食品保質期管家">
     <title>食品保質期管家 | Food Expiry Tracker</title>
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -2205,10 +2210,120 @@
 
         /**
          * ============================================================================
+         * PWA 漸進式網頁應用自動配置 (動態生成 PNG 圖示、Manifest 與 Service Worker)
+         * 解決 Android Chrome「只能建立捷徑、無法原生安裝」的問題
+         * ============================================================================
+         */
+        function setupPwaInstallSupport() {
+            try {
+                // 1. 使用 Canvas 動態繪製 512x512 與 192x192 標準 PNG App 圖示
+                function createAppIconDataUrl(size) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+
+                    // 圓角翠綠漸層背景
+                    const grad = ctx.createLinearGradient(0, 0, size, size);
+                    grad.addColorStop(0, '#10b981');
+                    grad.addColorStop(1, '#0d9488');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, size, size);
+
+                    // 繪製白色葉子與保鮮勾選圖形
+                    ctx.save();
+                    ctx.translate(size / 2, size / 2);
+                    const s = size / 512;
+                    ctx.scale(s, s);
+
+                    // 葉子外框
+                    ctx.beginPath();
+                    ctx.moveTo(-110, 95);
+                    ctx.bezierCurveTo(-135, -35, -35, -145, 125, -135);
+                    ctx.bezierCurveTo(135, 25, 25, 135, -110, 95);
+                    ctx.closePath();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+
+                    // 葉脈細節
+                    ctx.beginPath();
+                    ctx.moveTo(-115, 115);
+                    ctx.quadraticCurveTo(-10, 10, 85, -85);
+                    ctx.strokeStyle = '#10b981';
+                    ctx.lineWidth = 22;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+
+                    ctx.restore();
+                    return canvas.toDataURL('image/png');
+                }
+
+                const icon192 = createAppIconDataUrl(192);
+                const icon512 = createAppIconDataUrl(512);
+
+                // 注入 Apple Touch Icon 與 Favicon
+                const appleIcon = document.createElement('link');
+                appleIcon.rel = 'apple-touch-icon';
+                appleIcon.href = icon512;
+                document.head.appendChild(appleIcon);
+
+                const favIcon = document.createElement('link');
+                favIcon.rel = 'icon';
+                favIcon.type = 'image/png';
+                favIcon.href = icon192;
+                document.head.appendChild(favIcon);
+
+                // 2. 動態生成 Web App Manifest JSON Blob URL
+                const manifestData = {
+                    name: '食品保質期管家 | Food Expiry Tracker',
+                    short_name: '保質期管家',
+                    description: '聰明管理食材保質期，支援條碼掃描與到期提醒',
+                    start_url: window.location.href,
+                    scope: window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1),
+                    display: 'standalone',
+                    orientation: 'portrait',
+                    background_color: '#f8fafc',
+                    theme_color: '#10b981',
+                    icons: [
+                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+
+                const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.createElement('link');
+                manifestLink.rel = 'manifest';
+                manifestLink.href = manifestUrl;
+                document.head.appendChild(manifestLink);
+
+                // 3. 註冊輕量 Service Worker (Chrome 判定可安裝 PWA 的必要條件)
+                if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+                    const swCode = `
+                        self.addEventListener('install', (e) => self.skipWaiting());
+                        self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                        self.addEventListener('fetch', (e) => {
+                            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                        });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {
+                        // 部分瀏覽器限制 Blob SW 時靜默略過
+                    });
+                }
+            } catch (err) {
+                console.warn('PWA setup skipped:', err);
+            }
+        }
+
+        /**
+         * ============================================================================
          * 應用程式初始化 (Initialization)
          * ============================================================================
          */
         window.addEventListener('DOMContentLoaded', () => {
+            setupPwaInstallSupport();
             loadFromStorage();
             renderAll();
             checkAndNotifyOnStartup();
