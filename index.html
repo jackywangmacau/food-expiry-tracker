@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食品保質期管家 | Food Expiry Tracker</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts (Inter & Noto Sans TC) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- 引入 html5-qrcode 條碼掃描庫 -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* 隱藏原生檔案上傳按鈕 */
+        input[type="file"] {
+            display: none;
+        }
+        /* 卡片懸浮微互動 */
+        .card-hover {
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+        }
+        /* Toast 動畫 */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* 條碼掃描框樣式微調 */
+        #barcode-reader video {
+            border-radius: 1rem;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Logo 與標題 -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="leaf" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 id="app-title" class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">食品保質期管家</h1>
+                    <p id="app-subtitle" class="text-xs text-slate-500 hidden sm:block">聰明管理食材，減少浪費</p>
+                </div>
+            </div>
+
+            <!-- 右側功能按鈕組 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- 快捷掃描條碼按鈕 -->
+                <button onclick="openQuickScan()" class="p-2.5 sm:px-3 sm:py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 font-medium text-sm transition-colors flex items-center gap-1.5 shadow-2xs" title="Scan Barcode">
+                    <i data-lucide="scan-barcode" class="w-4 h-4 text-emerald-600"></i>
+                    <span id="nav-scan-text" class="hidden sm:inline">掃碼錄入</span>
+                </button>
+
+                <!-- 提醒設定按鈕 -->
+                <button onclick="openSettingsModal()" id="btn-settings" class="p-2.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center gap-1.5 text-sm font-medium relative" title="Settings">
+                    <i data-lucide="bell-ring" class="w-5 h-5 text-amber-500"></i>
+                    <span id="nav-settings-text" class="hidden md:inline">提醒設定</span>
+                    <span id="reminder-badge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-amber-800 bg-amber-100 rounded-full">3d</span>
+                </button>
+
+                <!-- 語言切換按鈕 -->
+                <button onclick="toggleLanguage()" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-sm transition-colors flex items-center gap-1.5 shadow-xs">
+                    <i data-lucide="languages" class="w-4 h-4 text-emerald-600"></i>
+                    <span id="lang-label">English</span>
+                </button>
+
+                <!-- 新增食品按鈕 (桌面版) -->
+                <button onclick="openItemModal()" class="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-sm shadow-sm shadow-emerald-600/20 transition-all">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span id="btn-add-desktop">新增食品</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24 sm:pb-12">
+
+        <!-- 狀態統計儀表板 -->
+        <section aria-label="Status Dashboard" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- 總計 -->
+            <button onclick="setFilterStatus('all')" id="stat-card-all" class="stat-card text-left p-4 rounded-2xl bg-white border-2 border-emerald-500 shadow-xs transition-all flex flex-col justify-between">
+                <div class="flex items-center justify-between w-full mb-2">
+                    <span id="stat-label-all" class="text-xs sm:text-sm font-medium text-slate-500">全部食品</span>
+                    <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <i data-lucide="package" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="stat-count-all" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+                    <span id="stat-unit-all" class="text-xs text-slate-400">項</span>
+                </div>
+            </button>
+
+            <!-- 正常 (Fresh) -->
+            <button onclick="setFilterStatus('fresh')" id="stat-card-fresh" class="stat-card text-left p-4 rounded-2xl bg-white border-2 border-transparent hover:border-emerald-200 shadow-xs transition-all flex flex-col justify-between">
+                <div class="flex items-center justify-between w-full mb-2">
+                    <span id="stat-label-fresh" class="text-xs sm:text-sm font-medium text-emerald-700">新鮮正常</span>
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="stat-count-fresh" class="text-2xl sm:text-3xl font-bold text-emerald-600">0</span>
+                    <span id="stat-unit-fresh" class="text-xs text-slate-400">項</span>
+                </div>
+            </button>
+
+            <!-- 即將到期 (Expiring Soon) -->
+            <button onclick="setFilterStatus('soon')" id="stat-card-soon" class="stat-card text-left p-4 rounded-2xl bg-white border-2 border-transparent hover:border-amber-200 shadow-xs transition-all flex flex-col justify-between">
+                <div class="flex items-center justify-between w-full mb-2">
+                    <span id="stat-label-soon" class="text-xs sm:text-sm font-medium text-amber-700">即將到期</span>
+                    <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="stat-count-soon" class="text-2xl sm:text-3xl font-bold text-amber-600">0</span>
+                    <span id="stat-unit-soon" class="text-xs text-slate-400">項</span>
+                </div>
+            </button>
+
+            <!-- 已過期 (Expired) -->
+            <button onclick="setFilterStatus('expired')" id="stat-card-expired" class="stat-card text-left p-4 rounded-2xl bg-white border-2 border-transparent hover:border-rose-200 shadow-xs transition-all flex flex-col justify-between">
+                <div class="flex items-center justify-between w-full mb-2">
+                    <span id="stat-label-expired" class="text-xs sm:text-sm font-medium text-rose-700">已經過期</span>
+                    <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i data-lucide="x-circle" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="stat-count-expired" class="text-2xl sm:text-3xl font-bold text-rose-600">0</span>
+                    <span id="stat-unit-expired" class="text-xs text-slate-400">項</span>
+                </div>
+            </button>
+        </section>
+
+        <!-- 搜尋、篩選與資料管理列 -->
+        <section class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+            <div class="flex flex-col md:flex-row gap-3">
+                <!-- 搜尋框 -->
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="搜尋食品名稱或備註..." class="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm transition-all">
+                    <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- 分類篩選 -->
+                <div class="flex gap-2 sm:gap-3">
+                    <div class="relative flex-1 md:w-44">
+                        <select id="category-filter" onchange="handleCategoryFilter(this.value)" class="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm text-slate-700 font-medium cursor-pointer">
+                            <!-- 選項由 JS 動態生成 -->
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <!-- 狀態篩選下拉選單 (與上方卡片同步) -->
+                    <div class="relative flex-1 md:w-40">
+                        <select id="status-filter" onchange="setFilterStatus(this.value)" class="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm text-slate-700 font-medium cursor-pointer">
+                            <!-- 選項由 JS 動態生成 -->
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 工具列：範例資料提示與匯出/匯入 -->
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <div class="flex items-center gap-2">
+                    <span id="list-summary-text">顯示 0 筆項目（依過期時間排序）</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <!-- 匯出 JSON -->
+                    <button onclick="exportData()" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-600 font-medium flex items-center gap-1 transition-colors">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span id="btn-export">匯出備份</span>
+                    </button>
+                    <!-- 匯入 JSON -->
+                    <label class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-600 font-medium flex items-center gap-1 transition-colors cursor-pointer">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span id="btn-import">匯入還原</span>
+                        <input type="file" id="import-file" accept=".json" onchange="importData(event)">
+                    </label>
+                    <!-- 清空資料 -->
+                    <button onclick="openClearConfirmModal()" id="btn-clear-all" class="px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 font-medium flex items-center gap-1 transition-colors">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span id="btn-clear-text">一鍵清空</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 食品清單卡片網格 -->
+        <section id="food-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- 卡片由 JS 動態渲染 -->
+        </section>
+
+        <!-- 空狀態提示 -->
+        <div id="empty-state" class="hidden py-16 px-4 text-center bg-white rounded-3xl border border-dashed border-slate-300">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="refrigerator" class="w-8 h-8"></i>
+            </div>
+            <h3 id="empty-title" class="text-lg font-semibold text-slate-900 mb-1">目前沒有符合條件的食品</h3>
+            <p id="empty-desc" class="text-sm text-slate-500 max-w-md mx-auto mb-6">點擊下方按鈕新增您的第一項食材，或重設篩選條件檢視所有庫存。</p>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button onclick="openItemModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium inline-flex items-center gap-1.5 shadow-xs">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span id="empty-btn-add">新增食品</span>
+                </button>
+                <button onclick="loadSampleData()" id="empty-btn-sample" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium inline-flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+                    <span id="empty-btn-sample-text">載入範例資料</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 手機版懸浮新增與掃描按鈕組 -->
+    <div class="sm:hidden fixed bottom-5 right-5 z-30 flex items-center gap-2.5">
+        <button onclick="openQuickScan()" class="w-12 h-12 rounded-full bg-white text-emerald-600 border border-emerald-200 shadow-lg flex items-center justify-center active:scale-95 transition-transform" aria-label="Scan Barcode">
+            <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+        </button>
+        <button onclick="openItemModal()" class="w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center transition-transform" aria-label="Add Item">
+            <i data-lucide="plus" class="w-6 h-6"></i>
+        </button>
+    </div>
+
+    <!-- ================= 彈窗 1：新增 / 編輯食品 ================= -->
+    <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <h2 id="modal-item-title" class="text-lg font-bold text-slate-900">新增食品</h2>
+                <button onclick="closeItemModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="item-form" onsubmit="saveItem(event)" class="p-6 space-y-4 overflow-y-auto">
+                <input type="hidden" id="item-id">
+
+                <!-- 食品名稱與條碼掃描快捷 -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="item-name" id="label-name" class="block text-sm font-medium text-slate-700">食品名稱 <span class="text-rose-500">*</span></label>
+                        <button type="button" onclick="openBarcodeScanner()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold border border-emerald-200 transition-colors">
+                            <i data-lucide="scan-barcode" class="w-3.5 h-3.5"></i>
+                            <span id="btn-scan-barcode">掃描條碼自動帶入</span>
+                        </button>
+                    </div>
+                    <input type="text" id="item-name" required placeholder="例如：有機鮮奶、雞胸肉..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm">
+                </div>
+
+                <!-- 條碼編號顯示/輸入列 -->
+                <div>
+                    <label for="item-barcode" id="label-barcode" class="block text-xs font-medium text-slate-500 mb-1">商品條碼 Barcode（選填，掃碼後自動記憶）</label>
+                    <div class="flex gap-2">
+                        <div class="relative flex-1">
+                            <i data-lucide="barcode" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="item-barcode" placeholder="例如：4710088412345" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-mono">
+                        </div>
+                        <button type="button" onclick="lookupBarcodeFromInput()" id="btn-lookup-barcode" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1 shrink-0 transition-colors">
+                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                            <span id="btn-lookup-text">查詢</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 分類與數量 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="item-category" id="label-category" class="block text-sm font-medium text-slate-700 mb-1">存放分類</label>
+                        <div class="relative">
+                            <select id="item-category" class="w-full appearance-none px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm">
+                                <!-- 選項由 JS 動態填充 -->
+                            </select>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="item-quantity" id="label-quantity" class="block text-sm font-medium text-slate-700 mb-1">數量 / 單位</label>
+                        <input type="text" id="item-quantity" placeholder="例如：1 瓶、500g、2 盒" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- 過期日期與購買日期 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="item-expiry" id="label-expiry" class="block text-sm font-medium text-slate-700 mb-1">過期日期 <span class="text-rose-500">*</span></label>
+                        <input type="date" id="item-expiry" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm">
+                    </div>
+
+                    <div>
+                        <label for="item-purchase" id="label-purchase" class="block text-sm font-medium text-slate-700 mb-1">購買日期（選填）</label>
+                        <input type="date" id="item-purchase" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm">
+                    </div>
+                </div>
+
+                <!-- 快速設定過期天數按鈕 -->
+                <div>
+                    <span id="label-quick-days" class="block text-xs text-slate-500 mb-1.5">快速設定有效期限（從今天起算）：</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="setQuickExpiry(3)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium text-slate-600 transition-colors">+3 天</button>
+                        <button type="button" onclick="setQuickExpiry(7)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium text-slate-600 transition-colors">+7 天</button>
+                        <button type="button" onclick="setQuickExpiry(14)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium text-slate-600 transition-colors">+14 天</button>
+                        <button type="button" onclick="setQuickExpiry(30)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium text-slate-600 transition-colors">+1 個月</button>
+                        <button type="button" onclick="setQuickExpiry(180)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-xs font-medium text-slate-600 transition-colors">+6 個月</button>
+                    </div>
+                </div>
+
+                <!-- 備註 -->
+                <div>
+                    <label for="item-notes" id="label-notes" class="block text-sm font-medium text-slate-700 mb-1">備註（選填）</label>
+                    <textarea id="item-notes" rows="2" placeholder="例如：開封後需冷藏、開封後 3 日內飲用完畢..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm resize-none"></textarea>
+                </div>
+
+                <!-- 食品 / 有效日期標籤拍照與上傳 -->
+                <div class="pt-1">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label id="label-photo" class="block text-sm font-medium text-slate-700">食品 / 效期標籤照片（選填）</label>
+                        <span id="photo-hint-text" class="text-[11px] text-slate-400">自動壓縮節省空間</span>
+                    </div>
+
+                    <!-- 照片預覽區 (有照片時顯示) -->
+                    <div id="photo-preview-wrapper" class="hidden relative mb-2.5 rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 group">
+                        <img id="item-photo-preview" src="" alt="Food Preview" class="w-full h-44 object-cover cursor-zoom-in" onclick="openLightboxFromPreview()">
+                        <div class="absolute top-2 right-2 flex gap-1.5">
+                            <button type="button" onclick="openLightboxFromPreview()" class="p-2 rounded-xl bg-slate-900/70 hover:bg-slate-900 text-white backdrop-blur-xs transition-colors" title="Zoom">
+                                <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="removeItemPhoto()" class="p-2 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white backdrop-blur-xs transition-colors" title="Remove">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 拍照與上傳按鈕組 -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <!-- 即時相機快拍 (WebRTC) -->
+                        <button type="button" onclick="openCameraModal()" class="py-2.5 px-2 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-colors">
+                            <i data-lucide="camera" class="w-4 h-4"></i>
+                            <span id="btn-live-camera">即時快拍</span>
+                        </button>
+
+                        <!-- 手機原生相機拍照 (capture="environment") -->
+                        <label class="py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 text-slate-700 text-xs font-medium flex flex-col sm:flex-row items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                            <i data-lucide="smartphone" class="w-4 h-4 text-slate-500"></i>
+                            <span id="btn-native-camera">系統相機</span>
+                            <input type="file" id="photo-capture-input" accept="image/*" capture="environment" onchange="handlePhotoFileSelect(event)">
+                        </label>
+
+                        <!-- 從相簿選擇 -->
+                        <label class="py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 text-slate-700 text-xs font-medium flex flex-col sm:flex-row items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                            <i data-lucide="image" class="w-4 h-4 text-slate-500"></i>
+                            <span id="btn-gallery-upload">選擇相片</span>
+                            <input type="file" id="photo-gallery-input" accept="image/*" onchange="handlePhotoFileSelect(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 按鈕列 -->
+                <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
+                    <button type="button" onclick="closeItemModal()" id="btn-cancel-item" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors">取消</button>
+                    <button type="submit" id="btn-save-item" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium shadow-sm transition-colors">儲存食品</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= 彈窗 2：提醒設定 ================= -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="bell" class="w-5 h-5 text-amber-500"></i>
+                    <h2 id="modal-settings-title" class="text-lg font-bold text-slate-900">到期提醒設定</h2>
+                </div>
+                <button onclick="closeSettingsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <!-- 提前幾天提醒 -->
+                <div>
+                    <label for="setting-days" id="label-reminder-days" class="block text-sm font-medium text-slate-700 mb-1">提前幾天標記為「即將到期」</label>
+                    <p id="desc-reminder-days" class="text-xs text-slate-500 mb-2.5">剩餘天數小於或等於此數值時，卡片將顯示黃色警示並置頂提醒。</p>
+                    <div class="flex items-center gap-3">
+                        <input type="number" id="setting-days" min="1" max="60" value="3" class="w-24 px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm font-semibold text-center">
+                        <span id="unit-days" class="text-sm text-slate-600">天 (Days)</span>
+                    </div>
+                </div>
+
+                <!-- 瀏覽器通知開關 -->
+                <div class="pt-4 border-t border-slate-100">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <h3 id="label-browser-notif" class="text-sm font-medium text-slate-900">瀏覽器桌面通知</h3>
+                            <p id="desc-browser-notif" class="text-xs text-slate-500 mt-0.5">開啟網頁或有食品即將到期時，發送系統通知提醒您。</p>
+                        </div>
+                        <button type="button" id="toggle-notif-btn" onclick="toggleBrowserNotification()" role="switch" aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 ease-in-out focus:outline-none">
+                            <span id="toggle-notif-knob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+                        </button>
+                    </div>
+
+                    <!-- 通知權限狀態與測試按鈕 -->
+                    <div class="mt-3 p-3 rounded-xl bg-slate-50 flex items-center justify-between text-xs">
+                        <span id="notif-permission-status" class="text-slate-600">權限狀態：尚未授權</span>
+                        <button type="button" onclick="sendTestNotification()" id="btn-test-notif" class="text-emerald-600 hover:text-emerald-700 font-semibold underline">發送測試通知</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button onclick="saveSettings()" id="btn-save-settings" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium shadow-xs transition-colors">完成並套用</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 彈窗 3：自訂確認對話框 (取代 confirm()) ================= -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="alert-circle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-1.5">確定要執行此操作嗎？</h3>
+            <p id="confirm-message" class="text-sm text-slate-500 mb-6">此動作無法復原。</p>
+            <div class="flex items-center justify-center gap-3">
+                <button onclick="closeConfirmModal()" id="confirm-btn-cancel" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors">取消</button>
+                <button id="confirm-btn-ok" class="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium shadow-xs transition-colors">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 訊息提示容器 -->
+    <div id="toast-container" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-max max-w-[90vw]"></div>
+
+    <!-- ================= 彈窗 4：條碼掃描器 (Barcode Scanner Modal) ================= -->
+    <div id="scanner-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+                    </div>
+                    <h2 id="modal-scanner-title" class="text-base sm:text-lg font-bold text-slate-900">掃描商品條碼</h2>
+                </div>
+                <button onclick="closeBarcodeScanner()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 overflow-y-auto">
+                <!-- 鏡頭掃描區域 -->
+                <div class="relative rounded-2xl overflow-hidden bg-slate-900 min-h-[240px] flex flex-col items-center justify-center border border-slate-200">
+                    <div id="barcode-reader" class="w-full"></div>
+                    <!-- 鏡頭狀態/權限錯誤提示 -->
+                    <div id="scanner-status-box" class="p-5 text-center text-white space-y-2">
+                        <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center mx-auto animate-pulse">
+                            <i data-lucide="camera" class="w-5 h-5 text-emerald-400"></i>
+                        </div>
+                        <p id="scanner-status-text" class="text-xs text-slate-300">正在啟動後置鏡頭...</p>
+                    </div>
+                </div>
+
+                <!-- 查詢中 Loading 指示器 -->
+                <div id="barcode-lookup-loading" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-emerald-800 text-xs font-medium">
+                    <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-emerald-600 shrink-0"></i>
+                    <span id="barcode-loading-text">正在查詢商品資料庫...</span>
+                </div>
+
+                <!-- 備用方案 1：上傳條碼照片辨識 -->
+                <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                    <div class="text-xs text-slate-600">
+                        <p id="scanner-upload-title" class="font-semibold text-slate-800">無法開啟鏡頭？</p>
+                        <p id="scanner-upload-desc" class="text-[11px] text-slate-500">可拍攝或上傳包含條碼的圖片進行辨識</p>
+                    </div>
+                    <label class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs transition-colors">
+                        <i data-lucide="image-plus" class="w-4 h-4 text-emerald-600"></i>
+                        <span id="btn-scan-file">條碼圖片</span>
+                        <input type="file" id="barcode-file-input" accept="image/*" onchange="scanBarcodeFromFile(event)">
+                    </label>
+                </div>
+
+                <!-- 備用方案 2：手動輸入條碼 -->
+                <div>
+                    <label id="scanner-manual-label" class="block text-xs font-medium text-slate-600 mb-1.5">或手動輸入條碼數字 (EAN-13 / UPC)：</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="manual-barcode-input" inputmode="numeric" placeholder="輸入條碼編號..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm font-mono">
+                        <button type="button" onclick="submitManualBarcode()" id="btn-manual-barcode-ok" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0 transition-colors">確認帶入</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 彈窗 5：即時相機快拍 (Live Camera Snap Modal) ================= -->
+    <div id="camera-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="camera" class="w-5 h-5 text-emerald-600"></i>
+                    <h2 id="modal-camera-title" class="text-base sm:text-lg font-bold text-slate-900">拍攝食品 / 有效日期</h2>
+                </div>
+                <button onclick="closeCameraModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div class="relative rounded-2xl overflow-hidden bg-slate-950 aspect-[4/3] flex items-center justify-center">
+                    <video id="live-camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    <div id="camera-error-box" class="hidden p-6 text-center text-white space-y-2">
+                        <i data-lucide="video-off" class="w-8 h-8 text-rose-400 mx-auto"></i>
+                        <p id="camera-error-text" class="text-xs text-slate-300">無法存取相機，請改用「系統相機」或「選擇相片」。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3">
+                    <button type="button" onclick="switchCameraFacing()" id="btn-switch-camera" class="px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span id="btn-switch-cam-text">切換鏡頭</span>
+                    </button>
+                    <button type="button" onclick="captureLivePhoto()" id="btn-snap-photo" class="flex-1 py-2.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all">
+                        <i data-lucide="aperture" class="w-5 h-5"></i>
+                        <span id="btn-snap-text">立即拍照</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 彈窗 6：圖片大圖檢視 Lightbox ================= -->
+    <div id="lightbox-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/90 backdrop-blur-sm" onclick="closeLightbox()">
+        <div class="relative max-w-2xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
+            <div class="w-full flex items-center justify-between text-white mb-3 px-1">
+                <h3 id="lightbox-title" class="text-sm sm:text-base font-semibold truncate pr-4">食品照片預覽</h3>
+                <button onclick="closeLightbox()" class="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <img id="lightbox-img" src="" alt="Full Size Preview" class="max-h-[78vh] w-auto max-w-full rounded-2xl shadow-2xl border border-white/10 object-contain bg-slate-900">
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 多語系字典 (i18n Translations)
+         * ============================================================================
+         */
+        const I18N = {
+            zh: {
+                appTitle: '食品保質期管家',
+                appSubtitle: '聰明管理食材，減少浪費',
+                langSwitch: 'English',
+                navScan: '掃碼錄入',
+                navSettings: '提醒設定',
+                btnAdd: '新增食品',
+                statAll: '全部食品',
+                statFresh: '新鮮正常',
+                statSoon: '即將到期',
+                statExpired: '已經過期',
+                statUnit: '項',
+                searchPlaceholder: '搜尋食品名稱、數量或備註...',
+                filterAllCategories: '所有分類',
+                filterAllStatus: '所有狀態',
+                listSummary: (count) => `顯示 ${count} 筆食品（依過期時間自動排序）`,
+                btnExport: '匯出備份',
+                btnImport: '匯入還原',
+                btnClearAll: '一鍵清空',
+                emptyTitle: '目前沒有符合條件的食品',
+                emptyDesc: '點擊下方按鈕新增您的第一項食材，或重設篩選條件檢視所有庫存。',
+                emptyBtnAdd: '新增食品',
+                emptyBtnSample: '載入範例資料',
+                // 狀態標籤
+                badgeExpiredToday: '今天過期',
+                badgeExpiredDays: (d) => `已過期 ${d} 天`,
+                badgeToday: '今天到期',
+                badgeTomorrow: '明天到期',
+                badgeRemainingDays: (d) => `剩餘 ${d} 天`,
+                // 卡片資訊
+                labelExpiryDate: '到期日',
+                labelPurchaseDate: '購買日',
+                btnConsume: '已消耗',
+                btnEdit: '編輯',
+                // 表單
+                modalAddTitle: '新增食品',
+                modalEditTitle: '編輯食品',
+                labelName: '食品名稱',
+                btnScanBarcode: '掃描條碼自動帶入',
+                labelBarcode: '商品條碼 Barcode（選填，掃碼後自動記憶）',
+                btnLookup: '查詢',
+                placeholderName: '例如：有機鮮奶、雞胸肉...',
+                labelCategory: '存放分類',
+                labelQuantity: '數量 / 單位',
+                placeholderQuantity: '例如：1 瓶、500g、2 盒',
+                labelExpiry: '過期日期',
+                labelPurchase: '購買日期（選填）',
+                labelQuickDays: '快速設定有效期限（從今天起算）：',
+                quickDays: ['+3 天', '+7 天', '+14 天', '+1 個月', '+6 個月'],
+                labelNotes: '備註（選填）',
+                placeholderNotes: '例如：開封後需冷藏、開封後 3 日內飲用完畢...',
+                labelPhoto: '食品 / 效期標籤照片（選填）',
+                photoHint: '自動壓縮節省空間',
+                btnLiveCamera: '即時快拍',
+                btnNativeCamera: '系統相機',
+                btnGalleryUpload: '選擇相片',
+                btnCancel: '取消',
+                btnSave: '儲存食品',
+                // 條碼掃描與相機彈窗
+                modalScannerTitle: '掃描商品條碼',
+                scannerStarting: '正在啟動後置鏡頭，請將條碼對準畫面中央...',
+                scannerPermissionDenied: '無法開啟相機（權限被拒或環境不支援），請使用下方「條碼圖片」或手動輸入條碼。',
+                scannerLoading: '正在查詢 Open Food Facts 商品資料庫...',
+                scannerUploadTitle: '無法開啟鏡頭？',
+                scannerUploadDesc: '可拍攝或上傳包含條碼的圖片進行辨識',
+                btnScanFile: '條碼圖片',
+                scannerManualLabel: '或手動輸入條碼數字 (EAN-13 / UPC)：',
+                btnManualBarcodeOk: '確認帶入',
+                modalCameraTitle: '拍攝食品 / 有效日期',
+                cameraError: '無法存取相機，請改用「系統相機」或「選擇相片」。',
+                btnSwitchCam: '切換鏡頭',
+                btnSnap: '立即拍照',
+                toastBarcodeFoundLocal: (name) => `已從本機記憶庫帶入：「${name}」`,
+                toastBarcodeFoundApi: (name) => `已自動辨識商品：「${name}」`,
+                toastBarcodeNotFound: '資料庫查無此條碼，已填入條碼編號，請手動輸入商品名稱',
+                toastBarcodeFileError: '無法從此圖片辨識出條碼，請確保條碼清晰或手動輸入',
+                toastPhotoAttached: '已附加壓縮照片！',
+                toastStorageFull: '瀏覽器儲存空間不足，請刪除部分舊項目或移除照片後再試',
+                // 設定彈窗
+                modalSettingsTitle: '到期提醒設定',
+                labelReminderDays: '提前幾天標記為「即將到期」',
+                descReminderDays: '剩餘天數小於或等於此數值時，卡片將顯示黃色警示並置頂提醒。',
+                unitDays: '天 (Days)',
+                labelBrowserNotif: '瀏覽器桌面通知',
+                descBrowserNotif: '開啟網頁或有食品即將到期時，發送系統通知提醒您。',
+                notifStatusGranted: '權限狀態：已允許通知',
+                notifStatusDenied: '權限狀態：已封鎖（請至瀏覽器設定開啟）',
+                notifStatusDefault: '權限狀態：尚未授權',
+                notifStatusUnsupported: '權限狀態：此瀏覽器不支援通知',
+                btnTestNotif: '發送測試通知',
+                btnSaveSettings: '完成並套用',
+                // 確認對話框與 Toast
+                confirmClearTitle: '確定要清空所有食品嗎？',
+                confirmClearMsg: '這將會刪除清單中的所有紀錄，建議先匯出 JSON 備份。',
+                confirmDeleteTitle: '標記為已消耗並移除？',
+                confirmDeleteMsg: (name) => `確定要從清單中移除「${name}」嗎？`,
+                confirmOk: '確定移除',
+                toastAdded: '已新增食品！',
+                toastUpdated: '食品資料已更新！',
+                toastConsumed: (name) => `已消耗「${name}」並從清單移除`,
+                toastCleared: '已清空所有食品資料',
+                toastSampleLoaded: '已載入範例食品資料',
+                toastExported: '已匯出 JSON 備份檔案',
+                toastImported: (count) => `成功匯入 ${count} 筆食品資料！`,
+                toastImportError: '檔案格式錯誤，請選擇正確的 JSON 備份檔',
+                toastSettingsSaved: '提醒設定已儲存',
+                notifTitle: '食品保質期提醒',
+                notifBody: (soon, exp) => `您有 ${exp} 項食品已過期、${soon} 項食品即將到期，請盡快處理！`,
+                notifTestBody: '測試成功！當有食品即將到期時，您將會收到此提醒。',
+                categories: {
+                    fridge: '冷藏 Fridge',
+                    freezer: '冷凍 Freezer',
+                    pantry: '常溫 Pantry',
+                    dairy: '乳製品 Dairy',
+                    produce: '蔬果 Produce',
+                    beverages: '飲品 Beverages',
+                    other: '其他 Other'
+                }
+            },
+            en: {
+                appTitle: 'Food Expiry Tracker',
+                appSubtitle: 'Track freshness & reduce food waste',
+                langSwitch: '繁體中文',
+                navScan: 'Scan',
+                navSettings: 'Reminders',
+                btnAdd: 'Add Item',
+                statAll: 'Total Items',
+                statFresh: 'Fresh',
+                statSoon: 'Expiring Soon',
+                statExpired: 'Expired',
+                statUnit: 'items',
+                searchPlaceholder: 'Search food name, quantity or notes...',
+                filterAllCategories: 'All Categories',
+                filterAllStatus: 'All Statuses',
+                listSummary: (count) => `Showing ${count} item(s) (sorted by expiry date)`,
+                btnExport: 'Export JSON',
+                btnImport: 'Import JSON',
+                btnClearAll: 'Clear All',
+                emptyTitle: 'No matching food items found',
+                emptyDesc: 'Click the button below to add your first item, or reset filters to view all inventory.',
+                emptyBtnAdd: 'Add Food Item',
+                emptyBtnSample: 'Load Sample Data',
+                // Status badges
+                badgeExpiredToday: 'Expired today',
+                badgeExpiredDays: (d) => `Expired ${d}d ago`,
+                badgeToday: 'Expires today',
+                badgeTomorrow: 'Expires tomorrow',
+                badgeRemainingDays: (d) => `${d} days left`,
+                // Card info
+                labelExpiryDate: 'Expires',
+                labelPurchaseDate: 'Bought',
+                btnConsume: 'Consumed',
+                btnEdit: 'Edit',
+                // Form
+                modalAddTitle: 'Add Food Item',
+                modalEditTitle: 'Edit Food Item',
+                labelName: 'Food Name',
+                btnScanBarcode: 'Scan Barcode',
+                labelBarcode: 'Barcode (Optional, auto-saved for future scans)',
+                btnLookup: 'Lookup',
+                placeholderName: 'e.g., Organic Milk, Chicken Breast...',
+                labelCategory: 'Category',
+                labelQuantity: 'Quantity / Unit',
+                placeholderQuantity: 'e.g., 1 bottle, 500g, 2 packs',
+                labelExpiry: 'Expiry Date',
+                labelPurchase: 'Purchase Date (Optional)',
+                labelQuickDays: 'Quick set expiry (from today):',
+                quickDays: ['+3 Days', '+7 Days', '+14 Days', '+1 Month', '+6 Months'],
+                labelNotes: 'Notes (Optional)',
+                placeholderNotes: 'e.g., Refrigerate after opening, consume within 3 days...',
+                labelPhoto: 'Food / Expiry Label Photo (Optional)',
+                photoHint: 'Auto-compressed',
+                btnLiveCamera: 'Live Snap',
+                btnNativeCamera: 'Camera App',
+                btnGalleryUpload: 'Gallery',
+                btnCancel: 'Cancel',
+                btnSave: 'Save Item',
+                // Barcode Scanner & Camera Modals
+                modalScannerTitle: 'Scan Product Barcode',
+                scannerStarting: 'Starting rear camera, align barcode within the frame...',
+                scannerPermissionDenied: 'Camera unavailable or permission denied. Use "Barcode Image" or enter manually below.',
+                scannerLoading: 'Searching Open Food Facts database...',
+                scannerUploadTitle: 'Camera not working?',
+                scannerUploadDesc: 'Upload or snap a photo of the barcode to decode',
+                btnScanFile: 'Barcode Image',
+                scannerManualLabel: 'Or enter barcode digits manually (EAN-13 / UPC):',
+                btnManualBarcodeOk: 'Apply',
+                modalCameraTitle: 'Snap Food / Expiry Date',
+                cameraError: 'Cannot access camera. Please use "Camera App" or "Gallery" instead.',
+                btnSwitchCam: 'Flip Cam',
+                btnSnap: 'Take Photo',
+                toastBarcodeFoundLocal: (name) => `Loaded from local memory: "${name}"`,
+                toastBarcodeFoundApi: (name) => `Product identified: "${name}"`,
+                toastBarcodeNotFound: 'Barcode not found in database. Barcode saved—please enter name.',
+                toastBarcodeFileError: 'Could not detect a barcode in this image. Try a clearer photo.',
+                toastPhotoAttached: 'Compressed photo attached!',
+                toastStorageFull: 'Local storage quota exceeded. Please remove old items or photos.',
+                // Settings modal
+                modalSettingsTitle: 'Reminder Settings',
+                labelReminderDays: 'Alert Threshold (Days Before Expiry)',
+                descReminderDays: 'Items expiring within this number of days will be marked yellow and pinned near the top.',
+                unitDays: 'Days',
+                labelBrowserNotif: 'Browser Notifications',
+                descBrowserNotif: 'Receive desktop alerts when you open the app and items are expiring soon.',
+                notifStatusGranted: 'Status: Permission Granted',
+                notifStatusDenied: 'Status: Blocked (Enable in browser settings)',
+                notifStatusDefault: 'Status: Not Requested Yet',
+                notifStatusUnsupported: 'Status: Not supported in this browser',
+                btnTestNotif: 'Send Test Alert',
+                btnSaveSettings: 'Save & Apply',
+                // Confirm & Toasts
+                confirmClearTitle: 'Clear all food items?',
+                confirmClearMsg: 'This will remove all items from your list. Consider exporting a JSON backup first.',
+                confirmDeleteTitle: 'Mark as consumed & remove?',
+                confirmDeleteMsg: (name) => `Are you sure you want to remove "${name}" from your list?`,
+                confirmOk: 'Confirm',
+                toastAdded: 'Food item added!',
+                toastUpdated: 'Food item updated!',
+                toastConsumed: (name) => `Marked "${name}" as consumed`,
+                toastCleared: 'All food items cleared',
+                toastSampleLoaded: 'Sample food data loaded',
+                toastExported: 'JSON backup exported',
+                toastImported: (count) => `Successfully imported ${count} item(s)!`,
+                toastImportError: 'Invalid file format. Please select a valid JSON backup.',
+                toastSettingsSaved: 'Reminder settings saved',
+                notifTitle: 'Food Expiry Alert',
+                notifBody: (soon, exp) => `You have ${exp} expired and ${soon} expiring soon item(s). Check your inventory!`,
+                notifTestBody: 'Success! You will receive alerts like this when food is about to expire.',
+                categories: {
+                    fridge: 'Fridge',
+                    freezer: 'Freezer',
+                    pantry: 'Pantry',
+                    dairy: 'Dairy',
+                    produce: 'Produce',
+                    beverages: 'Beverages',
+                    other: 'Other'
+                }
+            }
+        };
+
+        // 分類對應的圖示與顏色樣式
+        const CATEGORY_META = {
+            fridge: { icon: 'thermometer-snowflake', color: 'bg-sky-50 text-sky-600 border-sky-200/60' },
+            freezer: { icon: 'snowflake', color: 'bg-indigo-50 text-indigo-600 border-indigo-200/60' },
+            pantry: { icon: 'archive', color: 'bg-amber-50 text-amber-700 border-amber-200/60' },
+            dairy: { icon: 'milk', color: 'bg-blue-50 text-blue-600 border-blue-200/60' },
+            produce: { icon: 'carrot', color: 'bg-emerald-50 text-emerald-600 border-emerald-200/60' },
+            beverages: { icon: 'cup-soda', color: 'bg-purple-50 text-purple-600 border-purple-200/60' },
+            other: { icon: 'package', color: 'bg-slate-100 text-slate-600 border-slate-200/60' }
+        };
+
+        /**
+         * ============================================================================
+         * 應用程式狀態 (Application State)
+         * ============================================================================
+         */
+        const STORAGE_KEYS = {
+            ITEMS: 'food_tracker_items_v1',
+            SETTINGS: 'food_tracker_settings_v1',
+            INITIALIZED: 'food_tracker_initialized_v1',
+            BARCODE_DB: 'food_tracker_barcode_db_v1'
+        };
+
+        let state = {
+            items: [],
+            barcodeDb: {}, // 本機條碼記憶庫 { barcode: { name, category, quantity } }
+            currentItemPhoto: '', // 表單目前暫存的 Base64 壓縮圖片
+            settings: {
+                lang: 'zh',           // 'zh' | 'en'
+                reminderDays: 3,      // 預設提前 3 天提醒
+                notifications: false  // 瀏覽器通知開關
+            },
+            filters: {
+                search: '',
+                category: 'all',
+                status: 'all'         // 'all' | 'fresh' | 'soon' | 'expired'
+            }
+        };
+
+        // 條碼掃描器與 WebRTC 相機實例
+        let html5QrScanner = null;
+        let isScannerRunning = false;
+        let isQuickScanMode = false;
+        let cameraStream = null;
+        let currentFacingMode = 'environment';
+
+        /**
+         * ============================================================================
+         * 日期處理輔助函式 (Date Helpers - 避免時區偏移誤差)
+         * ============================================================================
+         */
+        // 取得本地今天 00:00:00 的 Date 物件
+        function getTodayMidnight() {
+            const now = new Date();
+            return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        }
+
+        // 格式化 Date 為 YYYY-MM-DD
+        function formatDateISO(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // 取得距離今天 N 天的 YYYY-MM-DD 字串
+        function getOffsetDateISO(offsetDays) {
+            const d = getTodayMidnight();
+            d.setDate(d.getDate() + offsetDays);
+            return formatDateISO(d);
+        }
+
+        // 計算距離過期日的剩餘天數 (負數代表已過期)
+        function getDaysRemaining(expiryDateStr) {
+            if (!expiryDateStr) return 0;
+            const [y, m, d] = expiryDateStr.split('-').map(Number);
+            const expiryDate = new Date(y, m - 1, d);
+            const today = getTodayMidnight();
+            const diffTime = expiryDate.getTime() - today.getTime();
+            return Math.round(diffTime / (1000 * 60 * 60 * 24));
+        }
+
+        // 判斷食品狀態 ('expired' | 'soon' | 'fresh')
+        function getItemStatus(daysRemaining) {
+            if (daysRemaining < 0) return 'expired';
+            if (daysRemaining <= state.settings.reminderDays) return 'soon';
+            return 'fresh';
+        }
+
+        /**
+         * ============================================================================
+         * 資料持久化與範例資料 (Persistence & Sample Data)
+         * ============================================================================
+         */
+        function loadFromStorage() {
+            try {
+                const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                if (savedSettings) {
+                    state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+                }
+
+                const savedItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+                const isInitialized = localStorage.getItem(STORAGE_KEYS.INITIALIZED);
+                const savedBarcodeDb = localStorage.getItem(STORAGE_KEYS.BARCODE_DB);
+
+                if (savedBarcodeDb) {
+                    state.barcodeDb = JSON.parse(savedBarcodeDb);
+                }
+
+                if (savedItems) {
+                    state.items = JSON.parse(savedItems);
+                } else if (!isInitialized) {
+                    // 首次開啟時載入範例資料
+                    state.items = generateSampleItems();
+                    localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
+                    saveItemsToStorage();
+                }
+            } catch (e) {
+                console.error('Error loading from localStorage:', e);
+            }
+        }
+
+        function saveItemsToStorage() {
+            const t = I18N[state.settings.lang];
+            try {
+                localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(state.items));
+                return true;
+            } catch (e) {
+                console.error('Error saving items:', e);
+                showToast(t.toastStorageFull, 'error');
+                return false;
+            }
+        }
+
+        function saveBarcodeDbToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.BARCODE_DB, JSON.stringify(state.barcodeDb));
+            } catch (e) {
+                console.error('Error saving barcode DB:', e);
+            }
+        }
+
+        function saveSettingsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+            } catch (e) {
+                console.error('Error saving settings:', e);
+            }
+        }
+
+        function generateSampleItems() {
+            const isZh = state.settings.lang === 'zh';
+            return [
+                {
+                    id: 'sample-1',
+                    name: isZh ? '有機全脂鮮奶' : 'Organic Whole Milk',
+                    category: 'dairy',
+                    quantity: isZh ? '1 瓶 (936ml)' : '1 bottle (936ml)',
+                    expiryDate: getOffsetDateISO(1), // 明天到期 (即將到期)
+                    purchaseDate: getOffsetDateISO(-5),
+                    notes: isZh ? '已開封，請盡快飲用完畢' : 'Opened, finish soon'
+                },
+                {
+                    id: 'sample-2',
+                    name: isZh ? '新鮮草莓' : 'Fresh Strawberries',
+                    category: 'produce',
+                    quantity: isZh ? '1 盒' : '1 box',
+                    expiryDate: getOffsetDateISO(-2), // 已過期 2 天
+                    purchaseDate: getOffsetDateISO(-6),
+                    notes: isZh ? '食用前請檢查是否發霉' : 'Check condition before eating'
+                },
+                {
+                    id: 'sample-3',
+                    name: isZh ? '舒肥雞胸肉' : 'Chicken Breast Fillets',
+                    category: 'fridge',
+                    quantity: isZh ? '3 包' : '3 packs',
+                    expiryDate: getOffsetDateISO(3), // 3 天後到期 (即將到期)
+                    purchaseDate: getOffsetDateISO(-2),
+                    notes: isZh ? '晚餐沙拉備料' : 'For dinner salad prep'
+                },
+                {
+                    id: 'sample-4',
+                    name: isZh ? '挪威鮭魚排' : 'Norwegian Salmon Fillet',
+                    category: 'freezer',
+                    quantity: isZh ? '2 片 (400g)' : '2 pcs (400g)',
+                    expiryDate: getOffsetDateISO(25), // 正常
+                    purchaseDate: getOffsetDateISO(-3),
+                    notes: isZh ? '冷凍庫第二層' : 'Middle drawer in freezer'
+                },
+                {
+                    id: 'sample-5',
+                    name: isZh ? '義大利直麵' : 'Spaghetti Pasta',
+                    category: 'pantry',
+                    quantity: isZh ? '500g' : '500g',
+                    expiryDate: getOffsetDateISO(180), // 正常
+                    purchaseDate: getOffsetDateISO(-10),
+                    notes: ''
+                }
+            ];
+        }
+
+        function loadSampleData() {
+            state.items = generateSampleItems();
+            saveItemsToStorage();
+            renderAll();
+            showToast(I18N[state.settings.lang].toastSampleLoaded, 'success');
+        }
+
+        /**
+         * ============================================================================
+         * 介面渲染 (UI Rendering)
+         * ============================================================================
+         */
+        function renderAll() {
+            applyTranslations();
+            renderStats();
+            renderFoodList();
+            lucide.createIcons();
+        }
+
+        // 套用多語系文字
+        function applyTranslations() {
+            const t = I18N[state.settings.lang];
+            document.documentElement.lang = state.settings.lang === 'zh' ? 'zh-Hant' : 'en';
+
+            // 導覽列
+            document.getElementById('app-title').textContent = t.appTitle;
+            document.getElementById('app-subtitle').textContent = t.appSubtitle;
+            document.getElementById('lang-label').textContent = t.langSwitch;
+            document.getElementById('nav-scan-text').textContent = t.navScan;
+            document.getElementById('nav-settings-text').textContent = t.navSettings;
+            document.getElementById('reminder-badge').textContent = `${state.settings.reminderDays}d`;
+            document.getElementById('btn-add-desktop').textContent = t.btnAdd;
+
+            // 統計卡片標籤
+            document.getElementById('stat-label-all').textContent = t.statAll;
+            document.getElementById('stat-label-fresh').textContent = t.statFresh;
+            document.getElementById('stat-label-soon').textContent = t.statSoon;
+            document.getElementById('stat-label-expired').textContent = t.statExpired;
+            ['all', 'fresh', 'soon', 'expired'].forEach(k => {
+                document.getElementById(`stat-unit-${k}`).textContent = t.statUnit;
+            });
+
+            // 搜尋與篩選
+            document.getElementById('search-input').placeholder = t.searchPlaceholder;
+            document.getElementById('btn-export').textContent = t.btnExport;
+            document.getElementById('btn-import').textContent = t.btnImport;
+            document.getElementById('btn-clear-text').textContent = t.btnClearAll;
+
+            // 填充分類下拉選單 (篩選器 & 表單)
+            const catFilter = document.getElementById('category-filter');
+            const currentCatFilter = state.filters.category;
+            catFilter.innerHTML = `<option value="all">${t.filterAllCategories}</option>` +
+                Object.entries(t.categories).map(([key, label]) =>
+                    `<option value="${key}" ${currentCatFilter === key ? 'selected' : ''}>${label}</option>`
+                ).join('');
+
+            const itemCatSelect = document.getElementById('item-category');
+            const currentItemCat = itemCatSelect.value || 'fridge';
+            itemCatSelect.innerHTML = Object.entries(t.categories).map(([key, label]) =>
+                `<option value="${key}" ${currentItemCat === key ? 'selected' : ''}>${label}</option>`
+            ).join('');
+
+            // 填充狀態下拉選單
+            const statusFilter = document.getElementById('status-filter');
+            const currentStatus = state.filters.status;
+            statusFilter.innerHTML = `
+                <option value="all" ${currentStatus === 'all' ? 'selected' : ''}>${t.filterAllStatus}</option>
+                <option value="expired" ${currentStatus === 'expired' ? 'selected' : ''}>${t.statExpired}</option>
+                <option value="soon" ${currentStatus === 'soon' ? 'selected' : ''}>${t.statSoon}</option>
+                <option value="fresh" ${currentStatus === 'fresh' ? 'selected' : ''}>${t.statFresh}</option>
+            `;
+
+            // 空狀態文字
+            document.getElementById('empty-title').textContent = t.emptyTitle;
+            document.getElementById('empty-desc').textContent = t.emptyDesc;
+            document.getElementById('empty-btn-add').textContent = t.emptyBtnAdd;
+            document.getElementById('empty-btn-sample-text').textContent = t.emptyBtnSample;
+
+            // 表單標籤
+            document.getElementById('label-name').innerHTML = `${t.labelName} <span class="text-rose-500">*</span>`;
+            document.getElementById('btn-scan-barcode').textContent = t.btnScanBarcode;
+            document.getElementById('label-barcode').textContent = t.labelBarcode;
+            document.getElementById('btn-lookup-text').textContent = t.btnLookup;
+            document.getElementById('item-name').placeholder = t.placeholderName;
+            document.getElementById('label-category').textContent = t.labelCategory;
+            document.getElementById('label-quantity').textContent = t.labelQuantity;
+            document.getElementById('item-quantity').placeholder = t.placeholderQuantity;
+            document.getElementById('label-expiry').innerHTML = `${t.labelExpiry} <span class="text-rose-500">*</span>`;
+            document.getElementById('label-purchase').textContent = t.labelPurchase;
+            document.getElementById('label-quick-days').textContent = t.labelQuickDays;
+            document.getElementById('label-notes').textContent = t.labelNotes;
+            document.getElementById('item-notes').placeholder = t.placeholderNotes;
+            document.getElementById('label-photo').textContent = t.labelPhoto;
+            document.getElementById('photo-hint-text').textContent = t.photoHint;
+            document.getElementById('btn-live-camera').textContent = t.btnLiveCamera;
+            document.getElementById('btn-native-camera').textContent = t.btnNativeCamera;
+            document.getElementById('btn-gallery-upload').textContent = t.btnGalleryUpload;
+            document.getElementById('btn-cancel-item').textContent = t.btnCancel;
+            document.getElementById('btn-save-item').textContent = t.btnSave;
+
+            // 掃描器與相機彈窗多語系
+            document.getElementById('modal-scanner-title').textContent = t.modalScannerTitle;
+            document.getElementById('scanner-upload-title').textContent = t.scannerUploadTitle;
+            document.getElementById('scanner-upload-desc').textContent = t.scannerUploadDesc;
+            document.getElementById('btn-scan-file').textContent = t.btnScanFile;
+            document.getElementById('scanner-manual-label').textContent = t.scannerManualLabel;
+            document.getElementById('btn-manual-barcode-ok').textContent = t.btnManualBarcodeOk;
+            document.getElementById('modal-camera-title').textContent = t.modalCameraTitle;
+            document.getElementById('camera-error-text').textContent = t.cameraError;
+            document.getElementById('btn-switch-cam-text').textContent = t.btnSwitchCam;
+            document.getElementById('btn-snap-text').textContent = t.btnSnap;
+
+            // 快速設定天數按鈕
+            const quickBtns = document.querySelectorAll('#item-form button[onclick^="setQuickExpiry"]');
+            quickBtns.forEach((btn, idx) => {
+                if (t.quickDays[idx]) btn.textContent = t.quickDays[idx];
+            });
+
+            // 設定彈窗
+            document.getElementById('modal-settings-title').textContent = t.modalSettingsTitle;
+            document.getElementById('label-reminder-days').textContent = t.labelReminderDays;
+            document.getElementById('desc-reminder-days').textContent = t.descReminderDays;
+            document.getElementById('unit-days').textContent = t.unitDays;
+            document.getElementById('label-browser-notif').textContent = t.labelBrowserNotif;
+            document.getElementById('desc-browser-notif').textContent = t.descBrowserNotif;
+            document.getElementById('btn-test-notif').textContent = t.btnTestNotif;
+            document.getElementById('btn-save-settings').textContent = t.btnSaveSettings;
+
+            // 確認彈窗按鈕
+            document.getElementById('confirm-btn-cancel').textContent = t.btnCancel;
+        }
+
+        // 渲染統計儀表板數字與高亮邊框
+        function renderStats() {
+            let counts = { all: state.items.length, fresh: 0, soon: 0, expired: 0 };
+
+            state.items.forEach(item => {
+                const days = getDaysRemaining(item.expiryDate);
+                const status = getItemStatus(days);
+                counts[status]++;
+            });
+
+            document.getElementById('stat-count-all').textContent = counts.all;
+            document.getElementById('stat-count-fresh').textContent = counts.fresh;
+            document.getElementById('stat-count-soon').textContent = counts.soon;
+            document.getElementById('stat-count-expired').textContent = counts.expired;
+
+            // 更新卡片邊框高亮
+            const borderMap = {
+                all: 'border-emerald-500',
+                fresh: 'border-emerald-500',
+                soon: 'border-amber-500',
+                expired: 'border-rose-500'
+            };
+
+            ['all', 'fresh', 'soon', 'expired'].forEach(key => {
+                const card = document.getElementById(`stat-card-${key}`);
+                card.classList.remove('border-emerald-500', 'border-amber-500', 'border-rose-500', 'border-transparent', 'bg-slate-50/50');
+                if (state.filters.status === key) {
+                    card.classList.add(borderMap[key]);
+                } else {
+                    card.classList.add('border-transparent');
+                }
+            });
+        }
+
+        // 渲染食品卡片清單
+        function renderFoodList() {
+            const t = I18N[state.settings.lang];
+            const grid = document.getElementById('food-grid');
+            const emptyState = document.getElementById('empty-state');
+            const query = state.filters.search.trim().toLowerCase();
+
+            // 1. 計算剩餘天數並過濾
+            const enrichedItems = state.items.map(item => {
+                const daysRemaining = getDaysRemaining(item.expiryDate);
+                const status = getItemStatus(daysRemaining);
+                return { ...item, daysRemaining, status };
+            }).filter(item => {
+                // 狀態篩選
+                if (state.filters.status !== 'all' && item.status !== state.filters.status) {
+                    return false;
+                }
+                // 分類篩選
+                if (state.filters.category !== 'all' && item.category !== state.filters.category) {
+                    return false;
+                }
+                // 關鍵字搜尋
+                if (query) {
+                    const matchName = item.name.toLowerCase().includes(query);
+                    const matchQty = (item.quantity || '').toLowerCase().includes(query);
+                    const matchNotes = (item.notes || '').toLowerCase().includes(query);
+                    return matchName || matchQty || matchNotes;
+                }
+                return true;
+            });
+
+            // 2. 依到期時間排序（越早過期/已過期越靠前）
+            enrichedItems.sort((a, b) => a.daysRemaining - b.daysRemaining);
+
+            // 更新清單數量摘要
+            document.getElementById('list-summary-text').textContent = t.listSummary(enrichedItems.length);
+
+            // 顯示/隱藏空狀態
+            if (enrichedItems.length === 0) {
+                grid.innerHTML = '';
+                grid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                // 若資料庫完全沒資料才顯示「載入範例資料」按鈕
+                const sampleBtn = document.getElementById('empty-btn-sample');
+                if (state.items.length === 0) {
+                    sampleBtn.classList.remove('hidden');
+                } else {
+                    sampleBtn.classList.add('hidden');
+                }
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.classList.remove('hidden');
+
+            // 3. 生成卡片 HTML
+            grid.innerHTML = enrichedItems.map(item => {
+                const catMeta = CATEGORY_META[item.category] || CATEGORY_META.other;
+                const catLabel = t.categories[item.category] || t.categories.other;
+
+                // 狀態視覺樣式配置
+                let statusBadgeText = '';
+                let badgeClasses = '';
+                let cardBorderClass = '';
+                let statusIcon = '';
+
+                if (item.status === 'expired') {
+                    const absDays = Math.abs(item.daysRemaining);
+                    statusBadgeText = absDays === 0 ? t.badgeExpiredToday : t.badgeExpiredDays(absDays);
+                    badgeClasses = 'bg-rose-100 text-rose-700 border-rose-200';
+                    cardBorderClass = 'border-rose-200/90 bg-gradient-to-b from-rose-50/40 to-white';
+                    statusIcon = 'alert-octagon';
+                } else if (item.status === 'soon') {
+                    if (item.daysRemaining === 0) statusBadgeText = t.badgeToday;
+                    else if (item.daysRemaining === 1) statusBadgeText = t.badgeTomorrow;
+                    else statusBadgeText = t.badgeRemainingDays(item.daysRemaining);
+                    badgeClasses = 'bg-amber-100 text-amber-800 border-amber-200';
+                    cardBorderClass = 'border-amber-200/90 bg-gradient-to-b from-amber-50/40 to-white';
+                    statusIcon = 'clock';
+                } else {
+                    statusBadgeText = t.badgeRemainingDays(item.daysRemaining);
+                    badgeClasses = 'bg-emerald-100 text-emerald-700 border-emerald-200';
+                    cardBorderClass = 'border-slate-200/80 bg-white';
+                    statusIcon = 'check-circle-2';
+                }
+
+                return `
+                    <article class="card-hover rounded-2xl border ${cardBorderClass} p-4 sm:p-5 flex flex-col justify-between shadow-xs relative overflow-hidden">
+                        <div>
+                            <!-- 頂部：分類標籤 & 倒數狀態標籤 -->
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border ${catMeta.color}">
+                                    <i data-lucide="${catMeta.icon}" class="w-3.5 h-3.5"></i>
+                                    ${escapeHTML(catLabel)}
+                                </span>
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${badgeClasses}">
+                                    <i data-lucide="${statusIcon}" class="w-3.5 h-3.5"></i>
+                                    ${escapeHTML(statusBadgeText)}
+                                </span>
+                            </div>
+
+                            <!-- 食品縮圖 (若有附加照片) -->
+                            ${item.photo ? `
+                            <div class="mb-3 relative rounded-xl overflow-hidden border border-slate-200/80 bg-slate-100 h-36 group cursor-zoom-in" onclick="openItemPhotoLightbox('${item.id}')">
+                                <img src="${item.photo}" alt="${escapeHTML(item.name)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-2 right-2 p-1.5 rounded-lg bg-slate-900/60 text-white backdrop-blur-xs opacity-80 group-hover:opacity-100 transition-opacity">
+                                    <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                                </span>
+                            </div>` : ''}
+
+                            <!-- 食品名稱、數量與條碼 -->
+                            <div class="mb-3">
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">${escapeHTML(item.name)}</h3>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+                                    ${item.quantity ? `<p class="text-xs sm:text-sm font-medium text-slate-500 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5 text-slate-400"></i> ${escapeHTML(item.quantity)}</p>` : ''}
+                                    ${item.barcode ? `<p class="text-[11px] font-mono text-slate-400 flex items-center gap-1"><i data-lucide="barcode" class="w-3 h-3"></i> ${escapeHTML(item.barcode)}</p>` : ''}
+                                </div>
+                            </div>
+
+                            <!-- 日期資訊 -->
+                            <div class="space-y-1 text-xs text-slate-500 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
+                                <div class="flex items-center justify-between">
+                                    <span>${t.labelExpiryDate}:</span>
+                                    <span class="font-semibold ${item.status === 'expired' ? 'text-rose-600' : item.status === 'soon' ? 'text-amber-700' : 'text-slate-700'}">${escapeHTML(item.expiryDate)}</span>
+                                </div>
+                                ${item.purchaseDate ? `
+                                <div class="flex items-center justify-between">
+                                    <span>${t.labelPurchaseDate}:</span>
+                                    <span class="text-slate-600">${escapeHTML(item.purchaseDate)}</span>
+                                </div>` : ''}
+                            </div>
+
+                            <!-- 備註 -->
+                            ${item.notes ? `
+                            <p class="mt-2.5 text-xs text-slate-600 bg-amber-50/40 px-2.5 py-1.5 rounded-lg border border-amber-100/60 line-clamp-2">
+                                <i data-lucide="sticky-note" class="w-3 h-3 inline mr-1 text-slate-400"></i>${escapeHTML(item.notes)}
+                            </p>` : ''}
+                        </div>
+
+                        <!-- 底部操作按鈕 -->
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
+                            <button onclick="consumeItem('${item.id}')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-700 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                ${t.btnConsume}
+                            </button>
+                            <button onclick="openItemModal('${item.id}')" class="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium text-xs flex items-center justify-center gap-1 transition-colors" title="${t.btnEdit}">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                <span>${t.btnEdit}</span>
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // 防止 XSS 的 HTML 轉義
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /**
+         * ============================================================================
+         * 互動與篩選控制 (Interactions & Filtering)
+         * ============================================================================
+         */
+        function toggleLanguage() {
+            state.settings.lang = state.settings.lang === 'zh' ? 'en' : 'zh';
+            saveSettingsToStorage();
+            renderAll();
+        }
+
+        function setFilterStatus(status) {
+            state.filters.status = status;
+            renderStats();
+            renderFoodList();
+            lucide.createIcons();
+        }
+
+        function handleCategoryFilter(category) {
+            state.filters.category = category;
+            renderFoodList();
+            lucide.createIcons();
+        }
+
+        function handleSearch(val) {
+            state.filters.search = val;
+            const clearBtn = document.getElementById('clear-search-btn');
+            if (val.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderFoodList();
+            lucide.createIcons();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            handleSearch('');
+            input.focus();
+        }
+
+        /**
+         * ============================================================================
+         * 新增 / 編輯 / 刪除食品 (CRUD Operations)
+         * ============================================================================
+         */
+        function openItemModal(itemId = null) {
+            const t = I18N[state.settings.lang];
+            const modal = document.getElementById('item-modal');
+            const form = document.getElementById('item-form');
+            form.reset();
+            state.currentItemPhoto = '';
+            updatePhotoPreviewUI();
+
+            if (itemId) {
+                const item = state.items.find(i => i.id === itemId);
+                if (!item) return;
+                document.getElementById('modal-item-title').textContent = t.modalEditTitle;
+                document.getElementById('item-id').value = item.id;
+                document.getElementById('item-name').value = item.name;
+                document.getElementById('item-barcode').value = item.barcode || '';
+                document.getElementById('item-category').value = item.category;
+                document.getElementById('item-quantity').value = item.quantity || '';
+                document.getElementById('item-expiry').value = item.expiryDate;
+                document.getElementById('item-purchase').value = item.purchaseDate || '';
+                document.getElementById('item-notes').value = item.notes || '';
+                if (item.photo) {
+                    state.currentItemPhoto = item.photo;
+                    updatePhotoPreviewUI();
+                }
+            } else {
+                document.getElementById('modal-item-title').textContent = t.modalAddTitle;
+                document.getElementById('item-id').value = '';
+                document.getElementById('item-barcode').value = '';
+                document.getElementById('item-category').value = 'fridge';
+                document.getElementById('item-purchase').value = getOffsetDateISO(0); // 預設購買日為今天
+                document.getElementById('item-expiry').value = getOffsetDateISO(7);  // 預設過期日為 7 天後
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('item-name').focus(), 50);
+        }
+
+        function closeItemModal() {
+            const modal = document.getElementById('item-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setQuickExpiry(days) {
+            document.getElementById('item-expiry').value = getOffsetDateISO(days);
+        }
+
+        function saveItem(event) {
+            event.preventDefault();
+            const t = I18N[state.settings.lang];
+            const id = document.getElementById('item-id').value;
+            const name = document.getElementById('item-name').value.trim();
+            const barcode = document.getElementById('item-barcode').value.trim();
+            const category = document.getElementById('item-category').value;
+            const quantity = document.getElementById('item-quantity').value.trim();
+            const expiryDate = document.getElementById('item-expiry').value;
+            const purchaseDate = document.getElementById('item-purchase').value;
+            const notes = document.getElementById('item-notes').value.trim();
+            const photo = state.currentItemPhoto || '';
+
+            if (!name || !expiryDate) return;
+
+            // 若有填寫條碼，將商品名稱與分類記憶至本機條碼庫，下次掃描可直接秒填
+            if (barcode) {
+                state.barcodeDb[barcode] = { name, category, quantity };
+                saveBarcodeDbToStorage();
+            }
+
+            const backupItems = [...state.items];
+
+            if (id) {
+                // 更新現有項目
+                const index = state.items.findIndex(i => i.id === id);
+                if (index !== -1) {
+                    state.items[index] = {
+                        ...state.items[index],
+                        name, barcode, category, quantity, expiryDate, purchaseDate, notes, photo
+                    };
+                }
+            } else {
+                // 新增項目
+                const newItem = {
+                    id: 'food-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+                    name, barcode, category, quantity, expiryDate, purchaseDate, notes, photo
+                };
+                state.items.push(newItem);
+            }
+
+            if (!saveItemsToStorage()) {
+                state.items = backupItems;
+                return;
+            }
+
+            showToast(id ? t.toastUpdated : t.toastAdded, 'success');
+            closeItemModal();
+            renderAll();
+        }
+
+        function consumeItem(itemId) {
+            const t = I18N[state.settings.lang];
+            const item = state.items.find(i => i.id === itemId);
+            if (!item) return;
+
+            openConfirmModal(
+                t.confirmDeleteTitle,
+                t.confirmDeleteMsg(item.name),
+                () => {
+                    state.items = state.items.filter(i => i.id !== itemId);
+                    saveItemsToStorage();
+                    renderAll();
+                    showToast(t.toastConsumed(item.name), 'info');
+                }
+            );
+        }
+
+        function openClearConfirmModal() {
+            if (state.items.length === 0) return;
+            const t = I18N[state.settings.lang];
+            openConfirmModal(
+                t.confirmClearTitle,
+                t.confirmClearMsg,
+                () => {
+                    state.items = [];
+                    saveItemsToStorage();
+                    renderAll();
+                    showToast(t.toastCleared, 'info');
+                }
+            );
+        }
+
+        /**
+         * ============================================================================
+         * 提醒設定與瀏覽器通知 API (Reminders & Browser Notification API)
+         * ============================================================================
+         */
+        function openSettingsModal() {
+            document.getElementById('setting-days').value = state.settings.reminderDays;
+            updateNotificationUI();
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateNotificationUI() {
+            const t = I18N[state.settings.lang];
+            const btn = document.getElementById('toggle-notif-btn');
+            const knob = document.getElementById('toggle-notif-knob');
+            const statusText = document.getElementById('notif-permission-status');
+
+            // 檢查瀏覽器支援與權限
+            if (!('Notification' in window)) {
+                statusText.textContent = t.notifStatusUnsupported;
+                state.settings.notifications = false;
+            } else {
+                if (Notification.permission === 'granted') {
+                    statusText.textContent = t.notifStatusGranted;
+                } else if (Notification.permission === 'denied') {
+                    statusText.textContent = t.notifStatusDenied;
+                    state.settings.notifications = false;
+                } else {
+                    statusText.textContent = t.notifStatusDefault;
+                }
+            }
+
+            // 更新開關視覺
+            if (state.settings.notifications) {
+                btn.classList.remove('bg-slate-200');
+                btn.classList.add('bg-emerald-500');
+                btn.setAttribute('aria-checked', 'true');
+                knob.classList.remove('translate-x-0');
+                knob.classList.add('translate-x-5');
+            } else {
+                btn.classList.add('bg-slate-200');
+                btn.classList.remove('bg-emerald-500');
+                btn.setAttribute('aria-checked', 'false');
+                knob.classList.add('translate-x-0');
+                knob.classList.remove('translate-x-5');
+            }
+        }
+
+        async function toggleBrowserNotification() {
+            if (!('Notification' in window)) {
+                updateNotificationUI();
+                return;
+            }
+
+            if (!state.settings.notifications) {
+                // 嘗試開啟通知
+                if (Notification.permission === 'granted') {
+                    state.settings.notifications = true;
+                } else if (Notification.permission !== 'denied') {
+                    const permission = await Notification.requestPermission();
+                    if (permission === 'granted') {
+                        state.settings.notifications = true;
+                    }
+                }
+            } else {
+                state.settings.notifications = false;
+            }
+
+            saveSettingsToStorage();
+            updateNotificationUI();
+        }
+
+        async function sendTestNotification() {
+            const t = I18N[state.settings.lang];
+            if (!('Notification' in window)) return;
+
+            if (Notification.permission !== 'granted') {
+                const permission = await Notification.requestPermission();
+                if (permission === 'granted') {
+                    state.settings.notifications = true;
+                    saveSettingsToStorage();
+                    updateNotificationUI();
+                } else {
+                    updateNotificationUI();
+                    return;
+                }
+            }
+
+            new Notification(t.notifTitle, {
+                body: t.notifTestBody
+            });
+        }
+
+        function saveSettings() {
+            const t = I18N[state.settings.lang];
+            const daysVal = parseInt(document.getElementById('setting-days').value, 10);
+            if (!isNaN(daysVal) && daysVal >= 1 && daysVal <= 60) {
+                state.settings.reminderDays = daysVal;
+            }
+            saveSettingsToStorage();
+            closeSettingsModal();
+            renderAll();
+            showToast(t.toastSettingsSaved, 'success');
+        }
+
+        // 啟動時檢查到期狀態並發送瀏覽器通知（每天最多主動提醒一次）
+        function checkAndNotifyOnStartup() {
+            if (!state.settings.notifications) return;
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+            const todayStr = getOffsetDateISO(0);
+            const lastNotified = sessionStorage.getItem('food_tracker_notified_date');
+            if (lastNotified === todayStr) return;
+
+            let soonCount = 0;
+            let expiredCount = 0;
+
+            state.items.forEach(item => {
+                const status = getItemStatus(getDaysRemaining(item.expiryDate));
+                if (status === 'soon') soonCount++;
+                if (status === 'expired') expiredCount++;
+            });
+
+            if (soonCount > 0 || expiredCount > 0) {
+                const t = I18N[state.settings.lang];
+                new Notification(t.notifTitle, {
+                    body: t.notifBody(soonCount, expiredCount)
+                });
+                sessionStorage.setItem('food_tracker_notified_date', todayStr);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * JSON 匯出與匯入備份 (Export & Import)
+         * ============================================================================
+         */
+        function exportData() {
+            const t = I18N[state.settings.lang];
+            const backupPayload = {
+                app: 'FoodExpiryTracker',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                settings: state.settings,
+                items: state.items
+            };
+
+            const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupPayload, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute('href', dataStr);
+            downloadAnchor.setAttribute('download', `food-expiry-backup-${getOffsetDateISO(0)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+
+            showToast(t.toastExported, 'success');
+        }
+
+        function importData(event) {
+            const t = I18N[state.settings.lang];
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    // 支援直接匯入陣列或完整備份物件
+                    const importedItems = Array.isArray(parsed) ? parsed : parsed.items;
+
+                    if (!Array.isArray(importedItems)) {
+                        throw new Error('Invalid structure');
+                    }
+
+                    // 驗證每筆資料基本欄位
+                    const validItems = importedItems.filter(item => item && item.name && item.expiryDate).map(item => ({
+                        id: item.id || ('food-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5)),
+                        name: String(item.name),
+                        category: CATEGORY_META[item.category] ? item.category : 'other',
+                        quantity: item.quantity ? String(item.quantity) : '',
+                        expiryDate: String(item.expiryDate),
+                        purchaseDate: item.purchaseDate ? String(item.purchaseDate) : '',
+                        notes: item.notes ? String(item.notes) : ''
+                    }));
+
+                    state.items = validItems;
+                    if (parsed.settings && typeof parsed.settings.reminderDays === 'number') {
+                        state.settings.reminderDays = parsed.settings.reminderDays;
+                        saveSettingsToStorage();
+                    }
+
+                    saveItemsToStorage();
+                    renderAll();
+                    showToast(t.toastImported(validItems.length), 'success');
+                } catch (err) {
+                    console.error('Import error:', err);
+                    showToast(t.toastImportError, 'error');
+                } finally {
+                    event.target.value = ''; // 重設 input 以便重複匯入同檔案
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * ============================================================================
+         * 自訂確認對話框 & Toast 提示元件 (Custom Modals & Toasts)
+         * ============================================================================
+         */
+        let confirmCallback = null;
+
+        function openConfirmModal(title, message, onConfirm) {
+            const t = I18N[state.settings.lang];
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            document.getElementById('confirm-btn-ok').textContent = t.confirmOk;
+            confirmCallback = onConfirm;
+
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-btn-ok').addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') {
+                confirmCallback();
+            }
+            closeConfirmModal();
+        });
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            let iconName = 'check-circle';
+            let colorClass = 'bg-slate-900 text-white';
+
+            if (type === 'success') {
+                iconName = 'check-circle-2';
+                colorClass = 'bg-emerald-900 text-white border border-emerald-700';
+            } else if (type === 'error') {
+                iconName = 'alert-circle';
+                colorClass = 'bg-rose-900 text-white border border-rose-700';
+            }
+
+            toast.className = `toast-enter px-4 py-2.5 rounded-2xl shadow-lg text-sm font-medium flex items-center gap-2 ${colorClass}`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${escapeHTML(message)}</span>`;
+
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        }
+
+        // 點擊彈窗背景關閉彈窗
+        ['item-modal', 'settings-modal', 'confirm-modal', 'scanner-modal', 'camera-modal'].forEach(modalId => {
+            document.getElementById(modalId).addEventListener('click', (e) => {
+                if (e.target.id === modalId) {
+                    if (modalId === 'scanner-modal') closeBarcodeScanner();
+                    else if (modalId === 'camera-modal') closeCameraModal();
+                    else {
+                        e.target.classList.add('hidden');
+                        e.target.classList.remove('flex');
+                    }
+                }
+            });
+        });
+
+        // 支援 ESC 鍵關閉彈窗
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeLightbox();
+                closeCameraModal();
+                closeBarcodeScanner();
+                closeItemModal();
+                closeSettingsModal();
+                closeConfirmModal();
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 條碼掃描與商品自動查詢 (Barcode Scanner & Open Food Facts API)
+         * ============================================================================
+         */
+        // 從頂部導覽列觸發快捷掃碼（掃完自動打開新增表單）
+        function openQuickScan() {
+            isQuickScanMode = true;
+            openBarcodeScanner();
+        }
+
+        async function openBarcodeScanner() {
+            const t = I18N[state.settings.lang];
+            const modal = document.getElementById('scanner-modal');
+            const statusBox = document.getElementById('scanner-status-box');
+            const statusText = document.getElementById('scanner-status-text');
+            document.getElementById('manual-barcode-input').value = '';
+            document.getElementById('barcode-lookup-loading').classList.add('hidden');
+
+            statusBox.classList.remove('hidden');
+            statusText.textContent = t.scannerStarting;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+
+            if (typeof Html5Qrcode === 'undefined') {
+                statusText.textContent = t.scannerPermissionDenied;
+                return;
+            }
+
+            try {
+                if (!html5QrScanner) {
+                    html5QrScanner = new Html5Qrcode('barcode-reader');
+                }
+                if (isScannerRunning) {
+                    await html5QrScanner.stop();
+                    isScannerRunning = false;
+                }
+
+                await html5QrScanner.start(
+                    { facingMode: 'environment' },
+                    {
+                        fps: 10,
+                        qrbox: { width: 250, height: 140 },
+                        aspectRatio: 1.5
+                    },
+                    async (decodedText) => {
+                        // 掃描成功後立即停止鏡頭並查詢商品
+                        await closeBarcodeScanner();
+                        await processScannedBarcode(decodedText);
+                    },
+                    () => {
+                        // 逐幀掃描未偵測到條碼時忽略
+                    }
+                );
+                isScannerRunning = true;
+                statusBox.classList.add('hidden');
+            } catch (err) {
+                console.warn('Barcode camera start failed:', err);
+                statusBox.classList.remove('hidden');
+                statusText.textContent = t.scannerPermissionDenied;
+            }
+        }
+
+        async function closeBarcodeScanner() {
+            const modal = document.getElementById('scanner-modal');
+            if (html5QrScanner && isScannerRunning) {
+                try {
+                    await html5QrScanner.stop();
+                } catch (e) {
+                    console.warn('Stop scanner error:', e);
+                }
+                isScannerRunning = false;
+            }
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 從上傳的條碼圖片檔案進行解碼
+        async function scanBarcodeFromFile(event) {
+            const t = I18N[state.settings.lang];
+            const file = event.target.files[0];
+            if (!file) return;
+
+            try {
+                if (html5QrScanner && isScannerRunning) {
+                    await html5QrScanner.stop();
+                    isScannerRunning = false;
+                }
+                const tempScanner = new Html5Qrcode('barcode-reader');
+                const decodedText = await tempScanner.scanFile(file, true);
+                await closeBarcodeScanner();
+                await processScannedBarcode(decodedText);
+            } catch (err) {
+                console.warn('File barcode decode failed:', err);
+                showToast(t.toastBarcodeFileError, 'error');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        async function submitManualBarcode() {
+            const code = document.getElementById('manual-barcode-input').value.trim();
+            if (!code) return;
+            await closeBarcodeScanner();
+            await processScannedBarcode(code);
+        }
+
+        async function lookupBarcodeFromInput() {
+            const code = document.getElementById('item-barcode').value.trim();
+            if (!code) return;
+            isQuickScanMode = false;
+            await processScannedBarcode(code);
+        }
+
+        // 處理掃描/輸入的條碼：先查本機記憶庫，再查 Open Food Facts API
+        async function processScannedBarcode(barcode) {
+            const t = I18N[state.settings.lang];
+            const cleanCode = String(barcode).trim();
+
+            // 若是從頂部「掃碼錄入」進入，先確保新增表單已開啟
+            if (isQuickScanMode) {
+                isQuickScanMode = false;
+                const itemModal = document.getElementById('item-modal');
+                if (itemModal.classList.contains('hidden')) {
+                    openItemModal();
+                }
+            }
+
+            document.getElementById('item-barcode').value = cleanCode;
+
+            // 1. 優先查詢本機條碼記憶庫
+            if (state.barcodeDb[cleanCode]) {
+                const cached = state.barcodeDb[cleanCode];
+                if (cached.name) document.getElementById('item-name').value = cached.name;
+                if (cached.category && CATEGORY_META[cached.category]) {
+                    document.getElementById('item-category').value = cached.category;
+                }
+                if (cached.quantity) document.getElementById('item-quantity').value = cached.quantity;
+                showToast(t.toastBarcodeFoundLocal(cached.name), 'success');
+                return;
+            }
+
+            // 2. 查詢 Open Food Facts 公開商品資料庫
+            const lookupBtn = document.getElementById('btn-lookup-barcode');
+            if (lookupBtn) lookupBtn.disabled = true;
+            showToast(t.scannerLoading, 'info');
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 6000);
+                const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json`, {
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+
+                if (!res.ok) throw new Error('API response not ok');
+                const data = await res.json();
+
+                if (data && data.status === 1 && data.product) {
+                    const p = data.product;
+                    const isZh = state.settings.lang === 'zh';
+                    const productName = isZh
+                        ? (p.product_name_zh || p.product_name_zh_tw || p.product_name_zh_hk || p.product_name || p.generic_name || '')
+                        : (p.product_name_en || p.product_name || p.product_name_zh || p.generic_name || '');
+
+                    const brand = p.brands ? p.brands.split(',')[0].trim() : '';
+                    const fullName = brand && productName && !productName.includes(brand)
+                        ? `${brand} ${productName}`
+                        : (productName || brand);
+
+                    if (fullName) {
+                        document.getElementById('item-name').value = fullName;
+                        if (p.quantity) {
+                            document.getElementById('item-quantity').value = p.quantity;
+                        }
+                        // 根據 Open Food Facts 分類標籤自動推斷存放位置
+                        const mappedCat = mapOffTagsToCategory(p.categories_tags || []);
+                        if (mappedCat) {
+                            document.getElementById('item-category').value = mappedCat;
+                        }
+
+                        // 記憶至本機條碼庫
+                        state.barcodeDb[cleanCode] = {
+                            name: fullName,
+                            category: mappedCat || document.getElementById('item-category').value,
+                            quantity: p.quantity || ''
+                        };
+                        saveBarcodeDbToStorage();
+
+                        showToast(t.toastBarcodeFoundApi(fullName), 'success');
+                        return;
+                    }
+                }
+                showToast(t.toastBarcodeNotFound, 'info');
+            } catch (err) {
+                console.warn('Open Food Facts lookup failed:', err);
+                showToast(t.toastBarcodeNotFound, 'info');
+            } finally {
+                if (lookupBtn) lookupBtn.disabled = false;
+            }
+        }
+
+        function mapOffTagsToCategory(tags) {
+            const joined = tags.join(' ').toLowerCase();
+            if (joined.includes('frozen')) return 'freezer';
+            if (joined.includes('dairy') || joined.includes('milk') || joined.includes('yogurt') || joined.includes('cheese')) return 'dairy';
+            if (joined.includes('beverage') || joined.includes('drink') || joined.includes('juice') || joined.includes('tea') || joined.includes('coffee')) return 'beverages';
+            if (joined.includes('fruit') || joined.includes('vegetable') || joined.includes('produce')) return 'produce';
+            if (joined.includes('meat') || joined.includes('fish') || joined.includes('seafood') || joined.includes('refrigerated')) return 'fridge';
+            if (joined.includes('snack') || joined.includes('pasta') || joined.includes('cereal') || joined.includes('sauce') || joined.includes('canned')) return 'pantry';
+            return null;
+        }
+
+        /**
+         * ============================================================================
+         * 拍照、圖片壓縮與大圖 Lightbox 檢視 (Photo Capture, Compression & Lightbox)
+         * ============================================================================
+         */
+        function updatePhotoPreviewUI() {
+            const wrapper = document.getElementById('photo-preview-wrapper');
+            const img = document.getElementById('item-photo-preview');
+            if (state.currentItemPhoto) {
+                img.src = state.currentItemPhoto;
+                wrapper.classList.remove('hidden');
+            } else {
+                img.src = '';
+                wrapper.classList.add('hidden');
+            }
+        }
+
+        function removeItemPhoto() {
+            state.currentItemPhoto = '';
+            updatePhotoPreviewUI();
+        }
+
+        // 使用 HTML5 Canvas 將圖片等比例縮放至最大寬度 640px 並壓縮為 JPEG
+        function compressImageFromSource(source, maxWidth = 640, quality = 0.75) {
+            const canvas = document.createElement('canvas');
+            const srcW = source.videoWidth || source.naturalWidth || source.width;
+            const srcH = source.videoHeight || source.naturalHeight || source.height;
+
+            let targetW = srcW;
+            let targetH = srcH;
+            if (targetW > maxWidth) {
+                targetH = Math.round((targetH * maxWidth) / targetW);
+                targetW = maxWidth;
+            }
+
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(source, 0, 0, targetW, targetH);
+            return canvas.toDataURL('image/jpeg', quality);
+        }
+
+        // 處理系統相機或相簿上傳的圖片檔案
+        function handlePhotoFileSelect(event) {
+            const t = I18N[state.settings.lang];
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    state.currentItemPhoto = compressImageFromSource(img, 640, 0.75);
+                    updatePhotoPreviewUI();
+                    lucide.createIcons({ root: document.getElementById('photo-preview-wrapper') });
+                    showToast(t.toastPhotoAttached, 'success');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        // 開啟即時 WebRTC 相機快拍彈窗
+        async function openCameraModal() {
+            const modal = document.getElementById('camera-modal');
+            const video = document.getElementById('live-camera-video');
+            const errorBox = document.getElementById('camera-error-box');
+
+            video.classList.remove('hidden');
+            errorBox.classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+
+            await startCameraStream();
+        }
+
+        async function startCameraStream() {
+            const video = document.getElementById('live-camera-video');
+            const errorBox = document.getElementById('camera-error-box');
+
+            stopCameraStream();
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                video.classList.add('hidden');
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: currentFacingMode },
+                    audio: false
+                });
+                video.srcObject = cameraStream;
+                video.classList.remove('hidden');
+                errorBox.classList.add('hidden');
+            } catch (err) {
+                console.warn('WebRTC camera error:', err);
+                video.classList.add('hidden');
+                errorBox.classList.remove('hidden');
+            }
+        }
+
+        function stopCameraStream() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+        }
+
+        async function switchCameraFacing() {
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            await startCameraStream();
+        }
+
+        function captureLivePhoto() {
+            const t = I18N[state.settings.lang];
+            const video = document.getElementById('live-camera-video');
+            if (!cameraStream || video.readyState < 2) return;
+
+            state.currentItemPhoto = compressImageFromSource(video, 640, 0.78);
+            updatePhotoPreviewUI();
+            lucide.createIcons({ root: document.getElementById('photo-preview-wrapper') });
+            closeCameraModal();
+            showToast(t.toastPhotoAttached, 'success');
+        }
+
+        function closeCameraModal() {
+            stopCameraStream();
+            const modal = document.getElementById('camera-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 圖片大圖檢視 Lightbox
+        function openLightbox(src, title = '') {
+            if (!src) return;
+            const modal = document.getElementById('lightbox-modal');
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('lightbox-title').textContent = title || (state.settings.lang === 'zh' ? '食品照片預覽' : 'Photo Preview');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function openLightboxFromPreview() {
+            const src = document.getElementById('item-photo-preview').src;
+            const title = document.getElementById('item-name').value;
+            openLightbox(src, title);
+        }
+
+        function openItemPhotoLightbox(itemId) {
+            const item = state.items.find(i => i.id === itemId);
+            if (!item || !item.photo) return;
+            openLightbox(item.photo, item.name);
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        /**
+         * ============================================================================
+         * 應用程式初始化 (Initialization)
+         * ============================================================================
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            renderAll();
+            checkAndNotifyOnStartup();
+        });
+    </script>
+</body>
+</html>
