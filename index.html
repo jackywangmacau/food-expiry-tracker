@@ -436,6 +436,24 @@
                         <button type="button" onclick="sendTestNotification()" id="btn-test-notif" class="text-emerald-600 hover:text-emerald-700 font-semibold underline">發送測試通知</button>
                     </div>
                 </div>
+
+                <!-- 中國商品條碼 API 設定 (RollToolsApi) -->
+                <div class="pt-4 border-t border-slate-100 space-y-2.5">
+                    <div>
+                        <h3 id="label-rollapi-title" class="text-sm font-medium text-slate-900">中國商品條碼備援 API (RollToolsApi)</h3>
+                        <p id="desc-rollapi" class="text-xs text-slate-500 mt-0.5">填入 mxnzp.com 申請的 app_id 與 app_secret，可自動識別 69 開頭中國商品條碼。</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="setting-rollapi-id" class="block text-[11px] font-medium text-slate-500 mb-1">App ID</label>
+                            <input type="text" id="setting-rollapi-id" placeholder="例如：rgihdrm0kslojqvm" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-mono">
+                        </div>
+                        <div>
+                            <label for="setting-rollapi-secret" class="block text-[11px] font-medium text-slate-500 mb-1">App Secret</label>
+                            <input type="password" id="setting-rollapi-secret" placeholder="填入 app_secret..." class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-mono">
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
@@ -642,7 +660,8 @@
                 modalScannerTitle: '扫描商品条码',
                 scannerStarting: '正在启动后置摄像头，请将条码对准画面中央...',
                 scannerPermissionDenied: '无法开启相机（权限被拒或环境不支持），请使用下方“条码图片”或手动输入条码。',
-                scannerLoading: '正在查询 Open Food Facts 商品数据库...',
+                scannerLoading: '正在查询商品数据库...',
+                scannerLoadingRollApi: '正在通过 RollToolsApi 查询中国商品条码...',
                 scannerUploadTitle: '无法开启摄像头？',
                 scannerUploadDesc: '可拍摄或上传包含条码的图片进行识别',
                 btnScanFile: '条码图片',
@@ -670,6 +689,8 @@
                 notifStatusDefault: '权限状态：尚未授权',
                 notifStatusUnsupported: '权限状态：此浏览器不支持通知',
                 btnTestNotif: '发送测试通知',
+                labelRollApiTitle: '中国商品条码备用 API (RollToolsApi)',
+                descRollApi: '填入 mxnzp.com 申请的 app_id 与 app_secret，可自动识别 69 开头中国商品条码。',
                 btnSaveSettings: '完成并应用',
                 // 确认对话框与 Toast
                 confirmClearTitle: '确定要清空所有食品吗？',
@@ -763,7 +784,8 @@
                 modalScannerTitle: '掃描商品條碼',
                 scannerStarting: '正在啟動後置鏡頭，請將條碼對準畫面中央...',
                 scannerPermissionDenied: '無法開啟相機（權限被拒或環境不支援），請使用下方「條碼圖片」或手動輸入條碼。',
-                scannerLoading: '正在查詢 Open Food Facts 商品資料庫...',
+                scannerLoading: '正在查詢商品資料庫...',
+                scannerLoadingRollApi: '正在透過 RollToolsApi 查詢中國商品條碼...',
                 scannerUploadTitle: '無法開啟鏡頭？',
                 scannerUploadDesc: '可拍攝或上傳包含條碼的圖片進行辨識',
                 btnScanFile: '條碼圖片',
@@ -791,6 +813,8 @@
                 notifStatusDefault: '權限狀態：尚未授權',
                 notifStatusUnsupported: '權限狀態：此瀏覽器不支援通知',
                 btnTestNotif: '發送測試通知',
+                labelRollApiTitle: '中國商品條碼備援 API (RollToolsApi)',
+                descRollApi: '填入 mxnzp.com 申請的 app_id 與 app_secret，可自動識別 69 開頭中國商品條碼。',
                 btnSaveSettings: '完成並套用',
                 // 確認對話框與 Toast
                 confirmClearTitle: '確定要清空所有食品嗎？',
@@ -884,7 +908,8 @@
                 modalScannerTitle: 'Scan Product Barcode',
                 scannerStarting: 'Starting rear camera, align barcode within the frame...',
                 scannerPermissionDenied: 'Camera unavailable or permission denied. Use "Barcode Image" or enter manually below.',
-                scannerLoading: 'Searching Open Food Facts database...',
+                scannerLoading: 'Searching product database...',
+                scannerLoadingRollApi: 'Querying Chinese barcode via RollToolsApi...',
                 scannerUploadTitle: 'Camera not working?',
                 scannerUploadDesc: 'Upload or snap a photo of the barcode to decode',
                 btnScanFile: 'Barcode Image',
@@ -912,6 +937,8 @@
                 notifStatusDefault: 'Status: Not Requested Yet',
                 notifStatusUnsupported: 'Status: Not supported in this browser',
                 btnTestNotif: 'Send Test Alert',
+                labelRollApiTitle: 'China Barcode Fallback API (RollToolsApi)',
+                descRollApi: 'Enter your mxnzp.com app_id & app_secret to auto-identify 69-prefixed Chinese barcodes.',
                 btnSaveSettings: 'Save & Apply',
                 // Confirm & Toasts
                 confirmClearTitle: 'Clear all food items?',
@@ -982,7 +1009,9 @@
             settings: {
                 lang: 'zh-CN',        // 'zh-CN' | 'zh-TW' | 'en'
                 reminderDays: 3,      // 預設提前 3 天提醒
-                notifications: false  // 瀏覽器通知開關
+                notifications: false, // 瀏覽器通知開關
+                rollApiAppId: '',     // RollToolsApi app_id
+                rollApiAppSecret: ''  // RollToolsApi app_secret
             },
             filters: {
                 search: '',
@@ -1333,6 +1362,8 @@
             document.getElementById('label-browser-notif').textContent = t.labelBrowserNotif;
             document.getElementById('desc-browser-notif').textContent = t.descBrowserNotif;
             document.getElementById('btn-test-notif').textContent = t.btnTestNotif;
+            document.getElementById('label-rollapi-title').textContent = t.labelRollApiTitle;
+            document.getElementById('desc-rollapi').textContent = t.descRollApi;
             document.getElementById('btn-save-settings').textContent = t.btnSaveSettings;
 
             // 確認彈窗按鈕
@@ -1727,6 +1758,8 @@
          */
         function openSettingsModal() {
             document.getElementById('setting-days').value = state.settings.reminderDays;
+            document.getElementById('setting-rollapi-id').value = state.settings.rollApiAppId || '';
+            document.getElementById('setting-rollapi-secret').value = state.settings.rollApiAppSecret || '';
             updateNotificationUI();
             const modal = document.getElementById('settings-modal');
             modal.classList.remove('hidden');
@@ -1827,6 +1860,8 @@
             if (!isNaN(daysVal) && daysVal >= 1 && daysVal <= 60) {
                 state.settings.reminderDays = daysVal;
             }
+            state.settings.rollApiAppId = document.getElementById('setting-rollapi-id').value.trim();
+            state.settings.rollApiAppSecret = document.getElementById('setting-rollapi-secret').value.trim();
             saveSettingsToStorage();
             closeSettingsModal();
             renderAll();
@@ -2103,107 +2138,113 @@
                     }
                 );
                 isScannerRunning = true;
-                statusBox.classList.add('hidden');
-            } catch (err) {
-                console.warn('Barcode camera start failed:', err);
-                statusBox.classList.remove('hidden');
-                statusText.textContent = t.scannerPermissionDenied;
-            }
-        }
-
-        async function closeBarcodeScanner() {
-            const modal = document.getElementById('scanner-modal');
-            if (html5QrScanner && isScannerRunning) {
-                try {
-                    await html5QrScanner.stop();
-                } catch (e) {
-                    console.warn('Stop scanner error:', e);
-                }
-                isScannerRunning = false;
-            }
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        // 從上傳的條碼圖片檔案進行解碼
-        async function scanBarcodeFromFile(event) {
-            const t = getT();
-            const file = event.target.files[0];
-            if (!file) return;
-
-            try {
-                if (html5QrScanner && isScannerRunning) {
-                    await html5QrScanner.stop();
-                    isScannerRunning = false;
-                }
-                const tempScanner = new Html5Qrcode('barcode-reader');
-                const decodedText = await tempScanner.scanFile(file, true);
-                await closeBarcodeScanner();
-                await processScannedBarcode(decodedText);
-            } catch (err) {
-                console.warn('File barcode decode failed:', err);
-                showToast(t.toastBarcodeFileError, 'error');
-            } finally {
-                event.target.value = '';
-            }
-        }
-
-        async function submitManualBarcode() {
-            const code = document.getElementById('manual-barcode-input').value.trim();
-            if (!code) return;
-            await closeBarcodeScanner();
-            await processScannedBarcode(code);
-        }
-
-        async function lookupBarcodeFromInput() {
-            const code = document.getElementById('item-barcode').value.trim();
-            if (!code) return;
-            isQuickScanMode = false;
-            await processScannedBarcode(code);
-        }
-
-        // 處理掃描/輸入的條碼：先查本機記憶庫，再查 Open Food Facts API
-        async function processScannedBarcode(barcode) {
-            const t = getT();
-            const cleanCode = String(barcode).trim();
-
-            // 若是從頂部「掃碼錄入」進入，先確保新增表單已開啟
-            if (isQuickScanMode) {
-                isQuickScanMode = false;
-                const itemModal = document.getElementById('item-modal');
-                if (itemModal.classList.contains('hidden')) {
-                    openItemModal();
-                }
-            }
-
-            document.getElementById('item-barcode').value = cleanCode;
-
-            // 1. 優先查詢本機條碼記憶庫
-            if (state.barcodeDb[cleanCode]) {
-                const cached = state.barcodeDb[cleanCode];
-                if (cached.name) document.getElementById('item-name').value = cached.name;
-                if (cached.category && CATEGORY_META[cached.category]) {
-                    document.getElementById('item-category').value = cached.category;
-                }
-                if (cached.quantity) document.getElementById('item-quantity').value = cached.quantity;
-                showToast(t.toastBarcodeFoundLocal(cached.name), 'success');
-                return;
-            }
-
-            // 2. 查詢 Open Food Facts 公開商品資料庫
+            // 2. 查詢商品資料庫（若為 69 開頭中國商品且已設定 RollToolsApi 則優先走 RollToolsApi，否則先查 Open Food Facts 再備援 RollToolsApi）
             const lookupBtn = document.getElementById('btn-lookup-barcode');
             if (lookupBtn) lookupBtn.disabled = true;
-            showToast(t.scannerLoading, 'info');
+
+            const hasRollApi = Boolean(state.settings.rollApiAppId && state.settings.rollApiAppSecret);
+            const isChinaBarcode = /^69\d{10,11}$/.test(cleanCode);
+
+            try {
+                // 若為 69 開頭中國商品且已填寫 RollToolsApi 金鑰，直接優先查詢 RollToolsApi 加快速度
+                if (isChinaBarcode && hasRollApi) {
+                    showToast(t.scannerLoadingRollApi, 'info');
+                    const foundRoll = await queryRollToolsApi(cleanCode);
+                    if (foundRoll) {
+                        applyIdentifiedProduct(cleanCode, foundRoll.name, foundRoll.category, foundRoll.quantity);
+                        return;
+                    }
+                }
+
+                // 查詢 Open Food Facts 國際開源資料庫
+                showToast(t.scannerLoading, 'info');
+                const foundOff = await queryOpenFoodFactsApi(cleanCode);
+                if (foundOff) {
+                    applyIdentifiedProduct(cleanCode, foundOff.name, foundOff.category, foundOff.quantity);
+                    return;
+                }
+
+                // 若非 69 開頭但 Open Food Facts 查無資料，且有設定 RollToolsApi，則嘗試用 RollToolsApi 備援查詢
+                if (!isChinaBarcode && hasRollApi) {
+                    showToast(t.scannerLoadingRollApi, 'info');
+                    const foundRollFallback = await queryRollToolsApi(cleanCode);
+                    if (foundRollFallback) {
+                        applyIdentifiedProduct(cleanCode, foundRollFallback.name, foundRollFallback.category, foundRollFallback.quantity);
+                        return;
+                    }
+                }
+
+                showToast(t.toastBarcodeNotFound, 'info');
+            } catch (err) {
+                console.warn('Barcode lookup failed:', err);
+                showToast(t.toastBarcodeNotFound, 'info');
+            } finally {
+                if (lookupBtn) lookupBtn.disabled = false;
+            }
+        }
+
+        // 套用辨識到的商品資料並寫入本機記憶庫
+        function applyIdentifiedProduct(barcode, fullName, mappedCat, quantity) {
+            const t = getT();
+            document.getElementById('item-name').value = fullName;
+            if (quantity) {
+                document.getElementById('item-quantity').value = quantity;
+            }
+            if (mappedCat && CATEGORY_META[mappedCat]) {
+                document.getElementById('item-category').value = mappedCat;
+            }
+
+            state.barcodeDb[barcode] = {
+                name: fullName,
+                category: mappedCat || document.getElementById('item-category').value,
+                quantity: quantity || ''
+            };
+            saveBarcodeDbToStorage();
+            showToast(t.toastBarcodeFoundApi(fullName), 'success');
+        }
+
+        // 查詢 RollToolsApi (mxnzp.com) 中國商品條碼接口
+        async function queryRollToolsApi(barcode) {
+            const appId = state.settings.rollApiAppId;
+            const appSecret = state.settings.rollApiAppSecret;
+            if (!appId || !appSecret) return null;
 
             try {
                 const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 7000);
+                const url = `https://www.mxnzp.com/api/barcode/goods/details?barcode=${encodeURIComponent(barcode)}&app_id=${encodeURIComponent(appId)}&app_secret=${encodeURIComponent(appSecret)}`;
+                const res = await fetch(url, { signal: controller.signal });
+                clearTimeout(timeoutId);
+
+                if (!res.ok) return null;
+                const json = await res.json();
+
+                if (json && json.code === 1 && json.data && json.data.goodsName) {
+                    const d = json.data;
+                    const brand = d.brand ? String(d.brand).trim() : '';
+                    const goodsName = String(d.goodsName).trim();
+                    const fullName = (brand && !goodsName.includes(brand)) ? `${brand} ${goodsName}` : goodsName;
+                    const standard = d.standard ? String(d.standard).trim() : '';
+                    const mappedCat = inferCategoryFromChineseName(fullName);
+                    return { name: fullName, category: mappedCat, quantity: standard };
+                }
+            } catch (e) {
+                console.warn('RollToolsApi lookup error:', e);
+            }
+            return null;
+        }
+
+        // 查詢 Open Food Facts 國際商品資料庫
+        async function queryOpenFoodFactsApi(barcode) {
+            try {
+                const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 6000);
-                const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json`, {
+                const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`, {
                     signal: controller.signal
                 });
                 clearTimeout(timeoutId);
 
-                if (!res.ok) throw new Error('API response not ok');
+                if (!res.ok) return null;
                 const data = await res.json();
 
                 if (data && data.status === 1 && data.product) {
@@ -2224,35 +2265,29 @@
                         : (productName || brand);
 
                     if (fullName) {
-                        document.getElementById('item-name').value = fullName;
-                        if (p.quantity) {
-                            document.getElementById('item-quantity').value = p.quantity;
-                        }
-                        // 根據 Open Food Facts 分類標籤自動推斷存放位置
-                        const mappedCat = mapOffTagsToCategory(p.categories_tags || []);
-                        if (mappedCat) {
-                            document.getElementById('item-category').value = mappedCat;
-                        }
-
-                        // 記憶至本機條碼庫
-                        state.barcodeDb[cleanCode] = {
+                        return {
                             name: fullName,
-                            category: mappedCat || document.getElementById('item-category').value,
+                            category: mapOffTagsToCategory(p.categories_tags || []),
                             quantity: p.quantity || ''
                         };
-                        saveBarcodeDbToStorage();
-
-                        showToast(t.toastBarcodeFoundApi(fullName), 'success');
-                        return;
                     }
                 }
-                showToast(t.toastBarcodeNotFound, 'info');
-            } catch (err) {
-                console.warn('Open Food Facts lookup failed:', err);
-                showToast(t.toastBarcodeNotFound, 'info');
-            } finally {
-                if (lookupBtn) lookupBtn.disabled = false;
+            } catch (e) {
+                console.warn('Open Food Facts lookup error:', e);
             }
+            return null;
+        }
+
+        // 根據中文商品名稱關鍵字自動推斷存放分類
+        function inferCategoryFromChineseName(name) {
+            if (!name) return null;
+            if (/速冻|冷冻|水饺|汤圆|雪糕|冰淇淋|牛排|三文鱼/.test(name)) return 'freezer';
+            if (/牛奶|纯奶|酸奶|优酪乳|奶酪|芝士|黄油|淡奶油/.test(name)) return 'dairy';
+            if (/饮料|可乐|雪碧|果汁|矿泉水|纯净水|苏打水|茶|咖啡|啤酒|豆奶|椰汁/.test(name)) return 'beverages';
+            if (/苹果|香蕉|草莓|橙|蔬菜|生菜|番茄|土豆/.test(name)) return 'produce';
+            if (/火腿|香肠|鸡胸|鲜肉|豆腐|鸡蛋/.test(name)) return 'fridge';
+            if (/饼干|薯片|方便面|面条|大米|酱油|食用油|罐头|坚果|巧克力|糖果|麦片/.test(name)) return 'pantry';
+            return null;
         }
 
         function mapOffTagsToCategory(tags) {
