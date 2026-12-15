@@ -679,8 +679,8 @@
                 toastConsumed: (name) => `已消耗「${name}」並從清單移除`,
                 toastCleared: '已清空所有食品資料',
                 toastSampleLoaded: '已載入範例食品資料',
-                toastExported: '已匯出 JSON 備份檔案',
-                toastImported: (count) => `成功匯入 ${count} 筆食品資料！`,
+                toastExported: '已匯出 JSON 備份檔案（含照片與條碼庫）',
+                toastImported: (count, photoCount) => `成功匯入 ${count} 筆食品（含 ${photoCount} 張照片）！`,
                 toastImportError: '檔案格式錯誤，請選擇正確的 JSON 備份檔',
                 toastSettingsSaved: '提醒設定已儲存',
                 notifTitle: '食品保質期提醒',
@@ -798,8 +798,8 @@
                 toastConsumed: (name) => `Marked "${name}" as consumed`,
                 toastCleared: 'All food items cleared',
                 toastSampleLoaded: 'Sample food data loaded',
-                toastExported: 'JSON backup exported',
-                toastImported: (count) => `Successfully imported ${count} item(s)!`,
+                toastExported: 'JSON backup exported (with photos & barcodes)',
+                toastImported: (count, photoCount) => `Imported ${count} item(s) (${photoCount} photo(s))!`,
                 toastImportError: 'Invalid file format. Please select a valid JSON backup.',
                 toastSettingsSaved: 'Reminder settings saved',
                 notifTitle: 'Food Expiry Alert',
@@ -1671,26 +1671,30 @@
 
         /**
          * ============================================================================
-         * JSON 匯出與匯入備份 (Export & Import)
+         * JSON 匯出與匯入備份 (Export & Import - 完整支援照片與本機條碼記憶庫)
          * ============================================================================
          */
         function exportData() {
             const t = I18N[state.settings.lang];
             const backupPayload = {
                 app: 'FoodExpiryTracker',
-                version: 1,
+                version: 2,
                 exportedAt: new Date().toISOString(),
                 settings: state.settings,
+                barcodeDb: state.barcodeDb,
                 items: state.items
             };
 
-            const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupPayload, null, 2));
+            // 使用 Blob 下載，確保包含多張壓縮照片時也能穩定匯出不受網址長度限制
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
             const downloadAnchor = document.createElement('a');
-            downloadAnchor.setAttribute('href', dataStr);
-            downloadAnchor.setAttribute('download', `food-expiry-backup-${getOffsetDateISO(0)}.json`);
+            downloadAnchor.href = url;
+            downloadAnchor.download = `food-expiry-backup-${getOffsetDateISO(0)}.json`;
             document.body.appendChild(downloadAnchor);
             downloadAnchor.click();
             downloadAnchor.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
 
             showToast(t.toastExported, 'success');
         }
@@ -1711,26 +1715,46 @@
                         throw new Error('Invalid structure');
                     }
 
-                    // 驗證每筆資料基本欄位
-                    const validItems = importedItems.filter(item => item && item.name && item.expiryDate).map(item => ({
-                        id: item.id || ('food-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5)),
-                        name: String(item.name),
-                        category: CATEGORY_META[item.category] ? item.category : 'other',
-                        quantity: item.quantity ? String(item.quantity) : '',
-                        expiryDate: String(item.expiryDate),
-                        purchaseDate: item.purchaseDate ? String(item.purchaseDate) : '',
-                        notes: item.notes ? String(item.notes) : ''
-                    }));
+                    let photoCount = 0;
 
+                    // 完整還原每筆資料（包含照片 photo 與條碼 barcode）
+                    const validItems = importedItems.filter(item => item && item.name && item.expiryDate).map(item => {
+                        const photoStr = (typeof item.photo === 'string' && item.photo.startsWith('data:image/')) ? item.photo : '';
+                        if (photoStr) photoCount++;
+                        return {
+                            id: item.id || ('food-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5)),
+                            name: String(item.name),
+                            barcode: item.barcode ? String(item.barcode) : '',
+                            category: CATEGORY_META[item.category] ? item.category : 'other',
+                            quantity: item.quantity ? String(item.quantity) : '',
+                            expiryDate: String(item.expiryDate),
+                            purchaseDate: item.purchaseDate ? String(item.purchaseDate) : '',
+                            notes: item.notes ? String(item.notes) : '',
+                            photo: photoStr
+                        };
+                    });
+
+                    const backupItems = [...state.items];
                     state.items = validItems;
+
+                    if (!saveItemsToStorage()) {
+                        state.items = backupItems;
+                        return;
+                    }
+
+                    // 合併還原本機條碼記憶庫
+                    if (parsed.barcodeDb && typeof parsed.barcodeDb === 'object') {
+                        state.barcodeDb = { ...state.barcodeDb, ...parsed.barcodeDb };
+                        saveBarcodeDbToStorage();
+                    }
+
                     if (parsed.settings && typeof parsed.settings.reminderDays === 'number') {
                         state.settings.reminderDays = parsed.settings.reminderDays;
                         saveSettingsToStorage();
                     }
 
-                    saveItemsToStorage();
                     renderAll();
-                    showToast(t.toastImported(validItems.length), 'success');
+                    showToast(t.toastImported(validItems.length, photoCount), 'success');
                 } catch (err) {
                     console.error('Import error:', err);
                     showToast(t.toastImportError, 'error');
