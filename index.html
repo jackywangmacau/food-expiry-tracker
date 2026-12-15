@@ -2138,6 +2138,96 @@
                     }
                 );
                 isScannerRunning = true;
+                statusBox.classList.add('hidden');
+            } catch (err) {
+                console.warn('Camera barcode scanner start failed:', err);
+                statusText.textContent = t.scannerPermissionDenied;
+            }
+        }
+
+        async function closeBarcodeScanner() {
+            const modal = document.getElementById('scanner-modal');
+            if (html5QrScanner && isScannerRunning) {
+                try {
+                    await html5QrScanner.stop();
+                } catch (e) {
+                    console.warn('Error stopping scanner:', e);
+                }
+                isScannerRunning = false;
+            }
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 從上傳的條碼照片辨識
+        async function scanBarcodeFromFile(event) {
+            const t = getT();
+            const file = event.target.files[0];
+            if (!file) return;
+
+            try {
+                if (!html5QrScanner) {
+                    html5QrScanner = new Html5Qrcode('barcode-reader');
+                }
+                if (isScannerRunning) {
+                    await html5QrScanner.stop();
+                    isScannerRunning = false;
+                }
+                const decodedText = await html5QrScanner.scanFile(file, true);
+                await closeBarcodeScanner();
+                await processScannedBarcode(decodedText);
+            } catch (err) {
+                console.warn('File barcode scan error:', err);
+                showToast(t.toastBarcodeFileError, 'error');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        // 手動輸入條碼確認帶入
+        async function submitManualBarcode() {
+            const code = document.getElementById('manual-barcode-input').value.trim();
+            if (!code) return;
+            await closeBarcodeScanner();
+            await processScannedBarcode(code);
+        }
+
+        // 表單內點擊「查詢」按鈕查詢條碼
+        async function lookupBarcodeFromInput() {
+            const code = document.getElementById('item-barcode').value.trim();
+            if (!code) return;
+            isQuickScanMode = false;
+            await processScannedBarcode(code);
+        }
+
+        // 處理掃描/輸入得到的條碼：先查本機記憶庫，再查 RollToolsApi / Open Food Facts
+        async function processScannedBarcode(barcode) {
+            const t = getT();
+            const cleanCode = String(barcode).trim();
+            if (!cleanCode) return;
+
+            // 若是從頂部導覽列「掃碼錄入」觸發，先打開新增表單
+            if (isQuickScanMode) {
+                isQuickScanMode = false;
+                openItemModal();
+            }
+
+            document.getElementById('item-barcode').value = cleanCode;
+
+            // 1. 優先查詢本機記憶庫
+            if (state.barcodeDb && state.barcodeDb[cleanCode]) {
+                const cached = state.barcodeDb[cleanCode];
+                document.getElementById('item-name').value = cached.name || '';
+                if (cached.category && CATEGORY_META[cached.category]) {
+                    document.getElementById('item-category').value = cached.category;
+                }
+                if (cached.quantity) {
+                    document.getElementById('item-quantity').value = cached.quantity;
+                }
+                showToast(t.toastBarcodeFoundLocal(cached.name), 'success');
+                return;
+            }
+
             // 2. 查詢商品資料庫（若為 69 開頭中國商品且已設定 RollToolsApi 則優先走 RollToolsApi，否則先查 Open Food Facts 再備援 RollToolsApi）
             const lookupBtn = document.getElementById('btn-lookup-barcode');
             if (lookupBtn) lookupBtn.disabled = true;
