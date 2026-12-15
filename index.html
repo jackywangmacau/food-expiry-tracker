@@ -679,7 +679,7 @@
                 toastConsumed: (name) => `已消耗「${name}」並從清單移除`,
                 toastCleared: '已清空所有食品資料',
                 toastSampleLoaded: '已載入範例食品資料',
-                toastExported: '已匯出 JSON 備份檔案（含照片與條碼庫）',
+                toastExported: (count, photoCount) => `已匯出 ${count} 筆食品（內含 ${photoCount} 張照片）`,
                 toastImported: (count, photoCount) => `成功匯入 ${count} 筆食品（含 ${photoCount} 張照片）！`,
                 toastImportError: '檔案格式錯誤，請選擇正確的 JSON 備份檔',
                 toastSettingsSaved: '提醒設定已儲存',
@@ -798,7 +798,7 @@
                 toastConsumed: (name) => `Marked "${name}" as consumed`,
                 toastCleared: 'All food items cleared',
                 toastSampleLoaded: 'Sample food data loaded',
-                toastExported: 'JSON backup exported (with photos & barcodes)',
+                toastExported: (count, photoCount) => `Exported ${count} item(s) (${photoCount} photo(s) included)`,
                 toastImported: (count, photoCount) => `Imported ${count} item(s) (${photoCount} photo(s))!`,
                 toastImportError: 'Invalid file format. Please select a valid JSON backup.',
                 toastSettingsSaved: 'Reminder settings saved',
@@ -1676,6 +1676,7 @@
          */
         function exportData() {
             const t = I18N[state.settings.lang];
+            const photoCount = state.items.filter(item => item && typeof item.photo === 'string' && item.photo.startsWith('data:image/')).length;
             const backupPayload = {
                 app: 'FoodExpiryTracker',
                 version: 2,
@@ -1696,7 +1697,7 @@
             downloadAnchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-            showToast(t.toastExported, 'success');
+            showToast(t.toastExported(state.items.length, photoCount), 'success');
         }
 
         function importData(event) {
@@ -1719,7 +1720,8 @@
 
                     // 完整還原每筆資料（包含照片 photo 與條碼 barcode）
                     const validItems = importedItems.filter(item => item && item.name && item.expiryDate).map(item => {
-                        const photoStr = (typeof item.photo === 'string' && item.photo.startsWith('data:image/')) ? item.photo : '';
+                        const rawPhoto = item.photo || item.image || '';
+                        const photoStr = (typeof rawPhoto === 'string' && rawPhoto.startsWith('data:image/')) ? rawPhoto : '';
                         if (photoStr) photoCount++;
                         return {
                             id: item.id || ('food-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5)),
