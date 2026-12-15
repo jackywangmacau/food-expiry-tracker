@@ -11,17 +11,17 @@
     <title>食品保質期管家 | Food Expiry Tracker</title>
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 Google Fonts (Inter & Noto Sans TC) -->
+    <!-- 引入 Google Fonts (Inter, Noto Sans SC & Noto Sans TC) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- 引入 Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- 引入 html5-qrcode 條碼掃描庫 -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <style>
         body {
-            font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Inter', 'Noto Sans SC', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: #f8fafc;
             color: #0f172a;
         }
@@ -573,14 +573,138 @@
     <script>
         /**
          * ============================================================================
-         * 多語系字典 (i18n Translations)
+         * 多語系字典 (i18n Translations: 简体中文 zh-CN / 繁體中文 zh-TW / English en)
          * ============================================================================
          */
+        const LANG_ORDER = ['zh-CN', 'zh-TW', 'en'];
+
         const I18N = {
-            zh: {
+            'zh-CN': {
+                htmlLang: 'zh-CN',
+                appTitle: '食品保质期管家',
+                appSubtitle: '聪明管理食材，减少浪费',
+                langSwitch: '简体 / 繁 / EN',
+                navScan: '扫码录入',
+                navSettings: '提醒设置',
+                btnAdd: '新增食品',
+                statAll: '全部食品',
+                statFresh: '新鲜正常',
+                statSoon: '即将到期',
+                statExpired: '已经过期',
+                statUnit: '项',
+                searchPlaceholder: '搜索食品名称、数量或备注...',
+                filterAllCategories: '所有分类',
+                filterAllStatus: '所有状态',
+                listSummary: (count) => `显示 ${count} 笔食品（按过期时间自动排序）`,
+                btnExport: '导出备份',
+                btnImport: '导入还原',
+                btnClearAll: '一键清空',
+                emptyTitle: '目前没有符合条件的食品',
+                emptyDesc: '点击下方按钮新增您的第一项食材，或重设筛选条件查看所有库存。',
+                emptyBtnAdd: '新增食品',
+                emptyBtnSample: '载入示例数据',
+                // 状态标签
+                badgeExpiredToday: '今天过期',
+                badgeExpiredDays: (d) => `已过期 ${d} 天`,
+                badgeToday: '今天到期',
+                badgeTomorrow: '明天到期',
+                badgeRemainingDays: (d) => `剩余 ${d} 天`,
+                // 卡片信息
+                labelExpiryDate: '到期日',
+                labelPurchaseDate: '购买日',
+                btnConsume: '已消耗',
+                btnEdit: '编辑',
+                // 表单
+                modalAddTitle: '新增食品',
+                modalEditTitle: '编辑食品',
+                labelName: '食品名称',
+                btnScanBarcode: '扫描条码自动填入',
+                labelBarcode: '商品条码 Barcode（选填，扫码后自动记忆）',
+                btnLookup: '查询',
+                placeholderName: '例如：有机纯牛奶、鸡胸肉...',
+                labelCategory: '存放分类',
+                labelQuantity: '数量 / 单位',
+                placeholderQuantity: '例如：1 瓶、500g、2 盒',
+                labelExpiry: '过期日期',
+                labelPurchase: '购买日期（选填）',
+                labelQuickDays: '快速设置保质期（从今天起算）：',
+                quickDays: ['+3 天', '+7 天', '+14 天', '+1 个月', '+6 个月'],
+                labelNotes: '备注（选填）',
+                placeholderNotes: '例如：开封后需冷藏、开封后 3 日内饮用完毕...',
+                labelPhoto: '食品 / 效期标签照片（选填）',
+                photoHint: '自动压缩节省空间',
+                btnLiveCamera: '实时快拍',
+                btnNativeCamera: '系统相机',
+                btnGalleryUpload: '选择相片',
+                btnCancel: '取消',
+                btnSave: '保存食品',
+                // 条码扫描与相机弹窗
+                modalScannerTitle: '扫描商品条码',
+                scannerStarting: '正在启动后置摄像头，请将条码对准画面中央...',
+                scannerPermissionDenied: '无法开启相机（权限被拒或环境不支持），请使用下方“条码图片”或手动输入条码。',
+                scannerLoading: '正在查询 Open Food Facts 商品数据库...',
+                scannerUploadTitle: '无法开启摄像头？',
+                scannerUploadDesc: '可拍摄或上传包含条码的图片进行识别',
+                btnScanFile: '条码图片',
+                scannerManualLabel: '或手动输入条码数字 (EAN-13 / UPC)：',
+                btnManualBarcodeOk: '确认填入',
+                modalCameraTitle: '拍摄食品 / 有效日期',
+                cameraError: '无法访问相机，请改用“系统相机”或“选择相片”。',
+                btnSwitchCam: '切换镜头',
+                btnSnap: '立即拍照',
+                toastBarcodeFoundLocal: (name) => `已从本机记忆库填入：“${name}”`,
+                toastBarcodeFoundApi: (name) => `已自动识别商品：“${name}”`,
+                toastBarcodeNotFound: '数据库查无此条码，已填入条码编号，请手动输入商品名称',
+                toastBarcodeFileError: '无法从此图片识别出条码，请确保条码清晰或手动输入',
+                toastPhotoAttached: '已附加压缩照片！',
+                toastStorageFull: '浏览器存储空间不足，请删除部分旧项目或移除照片后再试',
+                // 设置弹窗
+                modalSettingsTitle: '到期提醒设置',
+                labelReminderDays: '提前几天标记为“即将到期”',
+                descReminderDays: '剩余天数小于或等于此数值时，卡片将显示黄色警示并置顶提醒。',
+                unitDays: '天 (Days)',
+                labelBrowserNotif: '浏览器桌面通知',
+                descBrowserNotif: '打开网页或有食品即将到期时，发送系统通知提醒您。',
+                notifStatusGranted: '权限状态：已允许通知',
+                notifStatusDenied: '权限状态：已拦截（请至浏览器设置开启）',
+                notifStatusDefault: '权限状态：尚未授权',
+                notifStatusUnsupported: '权限状态：此浏览器不支持通知',
+                btnTestNotif: '发送测试通知',
+                btnSaveSettings: '完成并应用',
+                // 确认对话框与 Toast
+                confirmClearTitle: '确定要清空所有食品吗？',
+                confirmClearMsg: '这将会删除清单中的所有记录，建议先导出 JSON 备份。',
+                confirmDeleteTitle: '标记为已消耗并移除？',
+                confirmDeleteMsg: (name) => `确定要从清单中移除“${name}”吗？`,
+                confirmOk: '确定移除',
+                toastAdded: '已新增食品！',
+                toastUpdated: '食品资料已更新！',
+                toastConsumed: (name) => `已消耗“${name}”并从清单移除`,
+                toastCleared: '已清空所有食品数据',
+                toastSampleLoaded: '已载入示例食品数据',
+                toastExported: (count, photoCount) => `已导出 ${count} 笔食品（内含 ${photoCount} 张照片）`,
+                toastImported: (count, photoCount) => `成功导入 ${count} 笔食品（含 ${photoCount} 张照片）！`,
+                toastImportError: '文件格式错误，请选择正确的 JSON 备份文件',
+                toastSettingsSaved: '提醒设置已保存',
+                notifTitle: '食品保质期提醒',
+                notifBody: (soon, exp) => `您有 ${exp} 项食品已过期、${soon} 项食品即将到期，请尽快处理！`,
+                notifTestBody: '测试成功！当有食品即将到期时，您将会收到此提醒。',
+                photoPreviewTitle: '食品照片预览',
+                categories: {
+                    fridge: '冷藏 Fridge',
+                    freezer: '冷冻 Freezer',
+                    pantry: '常温 Pantry',
+                    dairy: '乳制品 Dairy',
+                    produce: '蔬果 Produce',
+                    beverages: '饮品 Beverages',
+                    other: '其他 Other'
+                }
+            },
+            'zh-TW': {
+                htmlLang: 'zh-Hant',
                 appTitle: '食品保質期管家',
                 appSubtitle: '聰明管理食材，減少浪費',
-                langSwitch: 'English',
+                langSwitch: '繁體 / EN / 简',
                 navScan: '掃碼錄入',
                 navSettings: '提醒設定',
                 btnAdd: '新增食品',
@@ -686,6 +810,7 @@
                 notifTitle: '食品保質期提醒',
                 notifBody: (soon, exp) => `您有 ${exp} 項食品已過期、${soon} 項食品即將到期，請盡快處理！`,
                 notifTestBody: '測試成功！當有食品即將到期時，您將會收到此提醒。',
+                photoPreviewTitle: '食品照片預覽',
                 categories: {
                     fridge: '冷藏 Fridge',
                     freezer: '冷凍 Freezer',
@@ -697,9 +822,10 @@
                 }
             },
             en: {
+                htmlLang: 'en',
                 appTitle: 'Food Expiry Tracker',
                 appSubtitle: 'Track freshness & reduce food waste',
-                langSwitch: '繁體中文',
+                langSwitch: 'EN / 简 / 繁',
                 navScan: 'Scan',
                 navSettings: 'Reminders',
                 btnAdd: 'Add Item',
@@ -805,6 +931,7 @@
                 notifTitle: 'Food Expiry Alert',
                 notifBody: (soon, exp) => `You have ${exp} expired and ${soon} expiring soon item(s). Check your inventory!`,
                 notifTestBody: 'Success! You will receive alerts like this when food is about to expire.',
+                photoPreviewTitle: 'Photo Preview',
                 categories: {
                     fridge: 'Fridge',
                     freezer: 'Freezer',
@@ -816,6 +943,14 @@
                 }
             }
         };
+
+        // 取得當前語言字典（向下相容舊版儲存的 'zh' 鍵值）
+        function getT() {
+            if (state.settings.lang === 'zh') {
+                state.settings.lang = 'zh-TW';
+            }
+            return I18N[state.settings.lang] || I18N['zh-CN'];
+        }
 
         // 分類對應的圖示與顏色樣式
         const CATEGORY_META = {
@@ -845,7 +980,7 @@
             barcodeDb: {}, // 本機條碼記憶庫 { barcode: { name, category, quantity } }
             currentItemPhoto: '', // 表單目前暫存的 Base64 壓縮圖片
             settings: {
-                lang: 'zh',           // 'zh' | 'en'
+                lang: 'zh-CN',        // 'zh-CN' | 'zh-TW' | 'en'
                 reminderDays: 3,      // 預設提前 3 天提醒
                 notifications: false  // 瀏覽器通知開關
             },
@@ -916,6 +1051,10 @@
                 const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
                 if (savedSettings) {
                     state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+                    // 向下相容舊版儲存的 'zh' 語系代碼
+                    if (state.settings.lang === 'zh') {
+                        state.settings.lang = 'zh-TW';
+                    }
                 }
 
                 const savedItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
@@ -940,7 +1079,7 @@
         }
 
         function saveItemsToStorage() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             try {
                 localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(state.items));
                 return true;
@@ -968,49 +1107,99 @@
         }
 
         function generateSampleItems() {
-            const isZh = state.settings.lang === 'zh';
+            const lang = state.settings.lang;
+            if (lang === 'zh-CN') {
+                return [
+                    {
+                        id: 'sample-1',
+                        name: '有机全脂鲜牛奶',
+                        category: 'dairy',
+                        quantity: '1 瓶 (936ml)',
+                        expiryDate: getOffsetDateISO(1),
+                        purchaseDate: getOffsetDateISO(-5),
+                        notes: '已开封，请尽快饮用完毕'
+                    },
+                    {
+                        id: 'sample-2',
+                        name: '新鲜草莓',
+                        category: 'produce',
+                        quantity: '1 盒',
+                        expiryDate: getOffsetDateISO(-2),
+                        purchaseDate: getOffsetDateISO(-6),
+                        notes: '食用前请检查是否变质'
+                    },
+                    {
+                        id: 'sample-3',
+                        name: '即食鸡胸肉',
+                        category: 'fridge',
+                        quantity: '3 袋',
+                        expiryDate: getOffsetDateISO(3),
+                        purchaseDate: getOffsetDateISO(-2),
+                        notes: '晚餐沙拉备料'
+                    },
+                    {
+                        id: 'sample-4',
+                        name: '挪威三文鱼排',
+                        category: 'freezer',
+                        quantity: '2 片 (400g)',
+                        expiryDate: getOffsetDateISO(25),
+                        purchaseDate: getOffsetDateISO(-3),
+                        notes: '冷冻室第二层'
+                    },
+                    {
+                        id: 'sample-5',
+                        name: '意大利直面',
+                        category: 'pantry',
+                        quantity: '500g',
+                        expiryDate: getOffsetDateISO(180),
+                        purchaseDate: getOffsetDateISO(-10),
+                        notes: ''
+                    }
+                ];
+            }
+            const isTw = lang === 'zh-TW';
             return [
                 {
                     id: 'sample-1',
-                    name: isZh ? '有機全脂鮮奶' : 'Organic Whole Milk',
+                    name: isTw ? '有機全脂鮮奶' : 'Organic Whole Milk',
                     category: 'dairy',
-                    quantity: isZh ? '1 瓶 (936ml)' : '1 bottle (936ml)',
+                    quantity: isTw ? '1 瓶 (936ml)' : '1 bottle (936ml)',
                     expiryDate: getOffsetDateISO(1), // 明天到期 (即將到期)
                     purchaseDate: getOffsetDateISO(-5),
-                    notes: isZh ? '已開封，請盡快飲用完畢' : 'Opened, finish soon'
+                    notes: isTw ? '已開封，請盡快飲用完畢' : 'Opened, finish soon'
                 },
                 {
                     id: 'sample-2',
-                    name: isZh ? '新鮮草莓' : 'Fresh Strawberries',
+                    name: isTw ? '新鮮草莓' : 'Fresh Strawberries',
                     category: 'produce',
-                    quantity: isZh ? '1 盒' : '1 box',
+                    quantity: isTw ? '1 盒' : '1 box',
                     expiryDate: getOffsetDateISO(-2), // 已過期 2 天
                     purchaseDate: getOffsetDateISO(-6),
-                    notes: isZh ? '食用前請檢查是否發霉' : 'Check condition before eating'
+                    notes: isTw ? '食用前請檢查是否發霉' : 'Check condition before eating'
                 },
                 {
                     id: 'sample-3',
-                    name: isZh ? '舒肥雞胸肉' : 'Chicken Breast Fillets',
+                    name: isTw ? '舒肥雞胸肉' : 'Chicken Breast Fillets',
                     category: 'fridge',
-                    quantity: isZh ? '3 包' : '3 packs',
+                    quantity: isTw ? '3 包' : '3 packs',
                     expiryDate: getOffsetDateISO(3), // 3 天後到期 (即將到期)
                     purchaseDate: getOffsetDateISO(-2),
-                    notes: isZh ? '晚餐沙拉備料' : 'For dinner salad prep'
+                    notes: isTw ? '晚餐沙拉備料' : 'For dinner salad prep'
                 },
                 {
                     id: 'sample-4',
-                    name: isZh ? '挪威鮭魚排' : 'Norwegian Salmon Fillet',
+                    name: isTw ? '挪威鮭魚排' : 'Norwegian Salmon Fillet',
                     category: 'freezer',
-                    quantity: isZh ? '2 片 (400g)' : '2 pcs (400g)',
+                    quantity: isTw ? '2 片 (400g)' : '2 pcs (400g)',
                     expiryDate: getOffsetDateISO(25), // 正常
                     purchaseDate: getOffsetDateISO(-3),
-                    notes: isZh ? '冷凍庫第二層' : 'Middle drawer in freezer'
+                    notes: isTw ? '冷凍庫第二層' : 'Middle drawer in freezer'
                 },
                 {
                     id: 'sample-5',
-                    name: isZh ? '義大利直麵' : 'Spaghetti Pasta',
+                    name: isTw ? '義大利直麵' : 'Spaghetti Pasta',
                     category: 'pantry',
-                    quantity: isZh ? '500g' : '500g',
+                    quantity: isTw ? '500g' : '500g',
                     expiryDate: getOffsetDateISO(180), // 正常
                     purchaseDate: getOffsetDateISO(-10),
                     notes: ''
@@ -1022,7 +1211,7 @@
             state.items = generateSampleItems();
             saveItemsToStorage();
             renderAll();
-            showToast(I18N[state.settings.lang].toastSampleLoaded, 'success');
+            showToast(getT().toastSampleLoaded, 'success');
         }
 
         /**
@@ -1039,8 +1228,8 @@
 
         // 套用多語系文字
         function applyTranslations() {
-            const t = I18N[state.settings.lang];
-            document.documentElement.lang = state.settings.lang === 'zh' ? 'zh-Hant' : 'en';
+            const t = getT();
+            document.documentElement.lang = t.htmlLang;
 
             // 導覽列
             document.getElementById('app-title').textContent = t.appTitle;
@@ -1186,7 +1375,7 @@
 
         // 渲染食品卡片清單
         function renderFoodList() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const grid = document.getElementById('food-grid');
             const emptyState = document.getElementById('empty-state');
             const query = state.filters.search.trim().toLowerCase();
@@ -1356,7 +1545,9 @@
          * ============================================================================
          */
         function toggleLanguage() {
-            state.settings.lang = state.settings.lang === 'zh' ? 'en' : 'zh';
+            const currentIdx = LANG_ORDER.indexOf(state.settings.lang);
+            const nextIdx = (currentIdx + 1) % LANG_ORDER.length;
+            state.settings.lang = LANG_ORDER[nextIdx];
             saveSettingsToStorage();
             renderAll();
         }
@@ -1399,7 +1590,7 @@
          * ============================================================================
          */
         function openItemModal(itemId = null) {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const modal = document.getElementById('item-modal');
             const form = document.getElementById('item-form');
             form.reset();
@@ -1448,7 +1639,7 @@
 
         function saveItem(event) {
             event.preventDefault();
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const id = document.getElementById('item-id').value;
             const name = document.getElementById('item-name').value.trim();
             const barcode = document.getElementById('item-barcode').value.trim();
@@ -1498,7 +1689,7 @@
         }
 
         function consumeItem(itemId) {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const item = state.items.find(i => i.id === itemId);
             if (!item) return;
 
@@ -1516,7 +1707,7 @@
 
         function openClearConfirmModal() {
             if (state.items.length === 0) return;
-            const t = I18N[state.settings.lang];
+            const t = getT();
             openConfirmModal(
                 t.confirmClearTitle,
                 t.confirmClearMsg,
@@ -1549,7 +1740,7 @@
         }
 
         function updateNotificationUI() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const btn = document.getElementById('toggle-notif-btn');
             const knob = document.getElementById('toggle-notif-knob');
             const statusText = document.getElementById('notif-permission-status');
@@ -1610,7 +1801,7 @@
         }
 
         async function sendTestNotification() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             if (!('Notification' in window)) return;
 
             if (Notification.permission !== 'granted') {
@@ -1631,7 +1822,7 @@
         }
 
         function saveSettings() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const daysVal = parseInt(document.getElementById('setting-days').value, 10);
             if (!isNaN(daysVal) && daysVal >= 1 && daysVal <= 60) {
                 state.settings.reminderDays = daysVal;
@@ -1661,7 +1852,7 @@
             });
 
             if (soonCount > 0 || expiredCount > 0) {
-                const t = I18N[state.settings.lang];
+                const t = getT();
                 new Notification(t.notifTitle, {
                     body: t.notifBody(soonCount, expiredCount)
                 });
@@ -1675,7 +1866,7 @@
          * ============================================================================
          */
         function exportData() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const photoCount = state.items.filter(item => item && typeof item.photo === 'string' && item.photo.startsWith('data:image/')).length;
             const backupPayload = {
                 app: 'FoodExpiryTracker',
@@ -1701,7 +1892,7 @@
         }
 
         function importData(event) {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const file = event.target.files[0];
             if (!file) return;
 
@@ -1775,7 +1966,7 @@
         let confirmCallback = null;
 
         function openConfirmModal(title, message, onConfirm) {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             document.getElementById('confirm-title').textContent = title;
             document.getElementById('confirm-message').textContent = message;
             document.getElementById('confirm-btn-ok').textContent = t.confirmOk;
@@ -1867,7 +2058,7 @@
         }
 
         async function openBarcodeScanner() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const modal = document.getElementById('scanner-modal');
             const statusBox = document.getElementById('scanner-status-box');
             const statusText = document.getElementById('scanner-status-text');
@@ -1936,7 +2127,7 @@
 
         // 從上傳的條碼圖片檔案進行解碼
         async function scanBarcodeFromFile(event) {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const file = event.target.files[0];
             if (!file) return;
 
@@ -1973,7 +2164,7 @@
 
         // 處理掃描/輸入的條碼：先查本機記憶庫，再查 Open Food Facts API
         async function processScannedBarcode(barcode) {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const cleanCode = String(barcode).trim();
 
             // 若是從頂部「掃碼錄入」進入，先確保新增表單已開啟
@@ -2017,10 +2208,15 @@
 
                 if (data && data.status === 1 && data.product) {
                     const p = data.product;
-                    const isZh = state.settings.lang === 'zh';
-                    const productName = isZh
-                        ? (p.product_name_zh || p.product_name_zh_tw || p.product_name_zh_hk || p.product_name || p.generic_name || '')
-                        : (p.product_name_en || p.product_name || p.product_name_zh || p.generic_name || '');
+                    const lang = state.settings.lang;
+                    let productName = '';
+                    if (lang === 'zh-CN') {
+                        productName = p.product_name_zh_cn || p.product_name_zh || p.product_name || p.generic_name || '';
+                    } else if (lang === 'zh-TW') {
+                        productName = p.product_name_zh_tw || p.product_name_zh_hk || p.product_name_zh || p.product_name || p.generic_name || '';
+                    } else {
+                        productName = p.product_name_en || p.product_name || p.product_name_zh || p.generic_name || '';
+                    }
 
                     const brand = p.brands ? p.brands.split(',')[0].trim() : '';
                     const fullName = brand && productName && !productName.includes(brand)
@@ -2114,7 +2310,7 @@
 
         // 處理系統相機或相簿上傳的圖片檔案
         function handlePhotoFileSelect(event) {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const file = event.target.files[0];
             if (!file) return;
 
@@ -2188,7 +2384,7 @@
         }
 
         function captureLivePhoto() {
-            const t = I18N[state.settings.lang];
+            const t = getT();
             const video = document.getElementById('live-camera-video');
             if (!cameraStream || video.readyState < 2) return;
 
@@ -2211,7 +2407,7 @@
             if (!src) return;
             const modal = document.getElementById('lightbox-modal');
             document.getElementById('lightbox-img').src = src;
-            document.getElementById('lightbox-title').textContent = title || (state.settings.lang === 'zh' ? '食品照片預覽' : 'Photo Preview');
+            document.getElementById('lightbox-title').textContent = title || getT().photoPreviewTitle;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
