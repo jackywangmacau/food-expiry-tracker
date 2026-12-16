@@ -70,6 +70,12 @@
 
             <!-- 右側功能按鈕組 -->
             <div class="flex items-center gap-2 sm:gap-3">
+                <!-- 語音智能錄入按鈕 -->
+                <button onclick="openQuickVoice()" class="p-2.5 sm:px-3 sm:py-2 rounded-xl border border-sky-200 bg-sky-50/80 hover:bg-sky-100 text-sky-700 font-medium text-sm transition-colors flex items-center gap-1.5 shadow-2xs" title="Voice Input">
+                    <i data-lucide="mic" class="w-4 h-4 text-sky-600"></i>
+                    <span id="nav-voice-text" class="hidden sm:inline">語音錄入</span>
+                </button>
+
                 <!-- 快捷掃描條碼按鈕 -->
                 <button onclick="openQuickScan()" class="p-2.5 sm:px-3 sm:py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-700 font-medium text-sm transition-colors flex items-center gap-1.5 shadow-2xs" title="Scan Barcode">
                     <i data-lucide="scan-barcode" class="w-4 h-4 text-emerald-600"></i>
@@ -244,6 +250,9 @@
 
     <!-- 手機版懸浮新增與掃描按鈕組 -->
     <div class="sm:hidden fixed bottom-5 right-5 z-30 flex items-center gap-2.5">
+        <button onclick="openQuickVoice()" class="w-12 h-12 rounded-full bg-white text-sky-600 border border-sky-200 shadow-lg flex items-center justify-center active:scale-95 transition-transform" aria-label="Voice Input">
+            <i data-lucide="mic" class="w-5 h-5"></i>
+        </button>
         <button onclick="openQuickScan()" class="w-12 h-12 rounded-full bg-white text-emerald-600 border border-emerald-200 shadow-lg flex items-center justify-center active:scale-95 transition-transform" aria-label="Scan Barcode">
             <i data-lucide="scan-barcode" class="w-5 h-5"></i>
         </button>
@@ -265,14 +274,20 @@
             <form id="item-form" onsubmit="saveItem(event)" class="p-6 space-y-4 overflow-y-auto">
                 <input type="hidden" id="item-id">
 
-                <!-- 食品名稱與條碼掃描快捷 -->
+                <!-- 食品名稱與條碼/語音快捷 -->
                 <div>
-                    <div class="flex items-center justify-between mb-1">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
                         <label for="item-name" id="label-name" class="block text-sm font-medium text-slate-700">食品名稱 <span class="text-rose-500">*</span></label>
-                        <button type="button" onclick="openBarcodeScanner()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold border border-emerald-200 transition-colors">
-                            <i data-lucide="scan-barcode" class="w-3.5 h-3.5"></i>
-                            <span id="btn-scan-barcode">掃描條碼自動帶入</span>
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="openVoiceModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold border border-sky-200 transition-colors">
+                                <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+                                <span id="btn-voice-input">語音輸入</span>
+                            </button>
+                            <button type="button" onclick="openBarcodeScanner()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold border border-emerald-200 transition-colors">
+                                <i data-lucide="scan-barcode" class="w-3.5 h-3.5"></i>
+                                <span id="btn-scan-barcode">掃描條碼</span>
+                            </button>
+                        </div>
                     </div>
                     <input type="text" id="item-name" required placeholder="例如：有機鮮奶、雞胸肉..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm">
                 </div>
@@ -588,6 +603,47 @@
         </div>
     </div>
 
+    <!-- ================= 彈窗 7：語音智能錄入 (Voice Smart Input Modal) ================= -->
+    <div id="voice-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                        <i data-lucide="mic" class="w-4 h-4"></i>
+                    </div>
+                    <h2 id="modal-voice-title" class="text-base sm:text-lg font-bold text-slate-900">語音智能錄入</h2>
+                </div>
+                <button onclick="closeVoiceModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 text-center">
+                <!-- 動態麥克風波紋按鈕 -->
+                <div class="flex flex-col items-center justify-center py-2">
+                    <button type="button" id="voice-mic-btn" onclick="toggleVoiceListening()" class="relative w-20 h-20 rounded-full bg-sky-500 hover:bg-sky-600 text-white flex items-center justify-center shadow-lg shadow-sky-500/30 transition-all active:scale-95">
+                        <span id="voice-pulse-ring" class="hidden absolute inset-0 rounded-full bg-sky-400 animate-ping opacity-50"></span>
+                        <i data-lucide="mic" class="w-9 h-9 relative z-10"></i>
+                    </button>
+                    <p id="voice-status-text" class="mt-3 text-sm font-semibold text-slate-800">點擊麥克風開始說話...</p>
+                    <p id="voice-example-text" class="mt-1 text-xs text-slate-500">試著說：「純牛奶 2瓶 7天後過期」或「冷凍水餃 1袋 12月30日到期」</p>
+                </div>
+
+                <!-- 即時語音識別文字顯示框 -->
+                <div class="text-left">
+                    <label id="voice-transcript-label" class="block text-xs font-medium text-slate-500 mb-1">識別內容（亦可手動微調）：</label>
+                    <textarea id="voice-transcript-box" rows="2" placeholder="語音轉文字結果將顯示在此..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-sm resize-none"></textarea>
+                </div>
+
+                <!-- 底部操作按鈕 -->
+                <div class="flex items-center gap-2.5 pt-1">
+                    <button type="button" onclick="closeVoiceModal()" id="btn-voice-cancel" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors">取消</button>
+                    <button type="button" onclick="applyVoiceTranscript()" id="btn-voice-apply" class="flex-1 py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition-colors">智能解析並填入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         /**
          * ============================================================================
@@ -602,6 +658,7 @@
                 appTitle: '食品保质期管家',
                 appSubtitle: '聪明管理食材，减少浪费',
                 langSwitch: '简体 / 繁 / EN',
+                navVoice: '语音录入',
                 navScan: '扫码录入',
                 navSettings: '提醒设置',
                 btnAdd: '新增食品',
@@ -636,7 +693,8 @@
                 modalAddTitle: '新增食品',
                 modalEditTitle: '编辑食品',
                 labelName: '食品名称',
-                btnScanBarcode: '扫描条码自动填入',
+                btnVoiceInput: '语音输入',
+                btnScanBarcode: '扫描条码',
                 labelBarcode: '商品条码 Barcode（选填，扫码后自动记忆）',
                 btnLookup: '查询',
                 placeholderName: '例如：有机纯牛奶、鸡胸肉...',
@@ -656,6 +714,18 @@
                 btnGalleryUpload: '选择相片',
                 btnCancel: '取消',
                 btnSave: '保存食品',
+                // 语音录入弹窗
+                modalVoiceTitle: '语音智能录入',
+                voiceListening: '正在聆听中，请说话...',
+                voiceReady: '点击麦克风开始说话...',
+                voiceExample: '试试说：“纯牛奶 2瓶 7天后过期” 或 “冷冻水饺 1袋 12月30日到期”',
+                voiceTranscriptLabel: '识别内容（亦可手动微调）：',
+                voicePlaceholder: '语音转文字结果将显示在此...',
+                btnVoiceApply: '智能解析并填入',
+                voiceUnsupported: '当前浏览器不支持语音识别，请直接输入文字后点击解析',
+                voiceNoSpeech: '未检测到语音，请点击麦克风重试',
+                voiceError: (err) => `语音识别中断 (${err})，请重试`,
+                toastVoiceParsed: (name) => `已从语音自动填入：“${name}”`,
                 // 条码扫描与相机弹窗
                 modalScannerTitle: '扫描商品条码',
                 scannerStarting: '正在启动后置摄像头，请将条码对准画面中央...',
@@ -726,6 +796,7 @@
                 appTitle: '食品保質期管家',
                 appSubtitle: '聰明管理食材，減少浪費',
                 langSwitch: '繁體 / EN / 简',
+                navVoice: '語音錄入',
                 navScan: '掃碼錄入',
                 navSettings: '提醒設定',
                 btnAdd: '新增食品',
@@ -760,7 +831,8 @@
                 modalAddTitle: '新增食品',
                 modalEditTitle: '編輯食品',
                 labelName: '食品名稱',
-                btnScanBarcode: '掃描條碼自動帶入',
+                btnVoiceInput: '語音輸入',
+                btnScanBarcode: '掃描條碼',
                 labelBarcode: '商品條碼 Barcode（選填，掃碼後自動記憶）',
                 btnLookup: '查詢',
                 placeholderName: '例如：有機鮮奶、雞胸肉...',
@@ -780,6 +852,18 @@
                 btnGalleryUpload: '選擇相片',
                 btnCancel: '取消',
                 btnSave: '儲存食品',
+                // 語音錄入彈窗
+                modalVoiceTitle: '語音智能錄入',
+                voiceListening: '正在聆聽中，請說話...',
+                voiceReady: '點擊麥克風開始說話...',
+                voiceExample: '試著說：「純牛奶 2瓶 7天後過期」或「冷凍水餃 1袋 12月30日到期」',
+                voiceTranscriptLabel: '識別內容（亦可手動微調）：',
+                voicePlaceholder: '語音轉文字結果將顯示在此...',
+                btnVoiceApply: '智能解析並填入',
+                voiceUnsupported: '目前瀏覽器不支援語音識別，請直接輸入文字後點擊解析',
+                voiceNoSpeech: '未偵測到語音，請點擊麥克風重試',
+                voiceError: (err) => `語音識別中斷 (${err})，請重試`,
+                toastVoiceParsed: (name) => `已從語音自動帶入：「${name}」`,
                 // 條碼掃描與相機彈窗
                 modalScannerTitle: '掃描商品條碼',
                 scannerStarting: '正在啟動後置鏡頭，請將條碼對準畫面中央...',
@@ -850,6 +934,7 @@
                 appTitle: 'Food Expiry Tracker',
                 appSubtitle: 'Track freshness & reduce food waste',
                 langSwitch: 'EN / 简 / 繁',
+                navVoice: 'Voice',
                 navScan: 'Scan',
                 navSettings: 'Reminders',
                 btnAdd: 'Add Item',
@@ -884,7 +969,8 @@
                 modalAddTitle: 'Add Food Item',
                 modalEditTitle: 'Edit Food Item',
                 labelName: 'Food Name',
-                btnScanBarcode: 'Scan Barcode',
+                btnVoiceInput: 'Voice',
+                btnScanBarcode: 'Barcode',
                 labelBarcode: 'Barcode (Optional, auto-saved for future scans)',
                 btnLookup: 'Lookup',
                 placeholderName: 'e.g., Organic Milk, Chicken Breast...',
@@ -904,6 +990,18 @@
                 btnGalleryUpload: 'Gallery',
                 btnCancel: 'Cancel',
                 btnSave: 'Save Item',
+                // Voice Modal
+                modalVoiceTitle: 'Voice Smart Input',
+                voiceListening: 'Listening... speak now',
+                voiceReady: 'Tap microphone to start speaking...',
+                voiceExample: 'Try saying: "Organic milk 2 bottles expires in 5 days"',
+                voiceTranscriptLabel: 'Recognized text (editable):',
+                voicePlaceholder: 'Speech-to-text output appears here...',
+                btnVoiceApply: 'Parse & Fill Form',
+                voiceUnsupported: 'Speech recognition is not supported in this browser. Type text and click Parse.',
+                voiceNoSpeech: 'No speech detected. Tap microphone to try again.',
+                voiceError: (err) => `Voice recognition stopped (${err}). Try again.`,
+                toastVoiceParsed: (name) => `Auto-filled from voice: "${name}"`,
                 // Barcode Scanner & Camera Modals
                 modalScannerTitle: 'Scan Product Barcode',
                 scannerStarting: 'Starting rear camera, align barcode within the frame...',
@@ -1024,6 +1122,9 @@
         let html5QrScanner = null;
         let isScannerRunning = false;
         let isQuickScanMode = false;
+        let isQuickVoiceMode = false;
+        let speechRecognition = null;
+        let isVoiceListening = false;
         let cameraStream = null;
         let currentFacingMode = 'environment';
 
@@ -1264,6 +1365,7 @@
             document.getElementById('app-title').textContent = t.appTitle;
             document.getElementById('app-subtitle').textContent = t.appSubtitle;
             document.getElementById('lang-label').textContent = t.langSwitch;
+            document.getElementById('nav-voice-text').textContent = t.navVoice;
             document.getElementById('nav-scan-text').textContent = t.navScan;
             document.getElementById('nav-settings-text').textContent = t.navSettings;
             document.getElementById('reminder-badge').textContent = `${state.settings.reminderDays}d`;
@@ -1316,6 +1418,7 @@
 
             // 表單標籤
             document.getElementById('label-name').innerHTML = `${t.labelName} <span class="text-rose-500">*</span>`;
+            document.getElementById('btn-voice-input').textContent = t.btnVoiceInput;
             document.getElementById('btn-scan-barcode').textContent = t.btnScanBarcode;
             document.getElementById('label-barcode').textContent = t.labelBarcode;
             document.getElementById('btn-lookup-text').textContent = t.btnLookup;
@@ -1347,6 +1450,15 @@
             document.getElementById('camera-error-text').textContent = t.cameraError;
             document.getElementById('btn-switch-cam-text').textContent = t.btnSwitchCam;
             document.getElementById('btn-snap-text').textContent = t.btnSnap;
+
+            // 語音錄入彈窗多語系
+            document.getElementById('modal-voice-title').textContent = t.modalVoiceTitle;
+            document.getElementById('voice-status-text').textContent = t.voiceReady;
+            document.getElementById('voice-example-text').textContent = t.voiceExample;
+            document.getElementById('voice-transcript-label').textContent = t.voiceTranscriptLabel;
+            document.getElementById('voice-transcript-box').placeholder = t.voicePlaceholder;
+            document.getElementById('btn-voice-cancel').textContent = t.btnCancel;
+            document.getElementById('btn-voice-apply').textContent = t.btnVoiceApply;
 
             // 快速設定天數按鈕
             const quickBtns = document.querySelectorAll('#item-form button[onclick^="setQuickExpiry"]');
@@ -1659,6 +1771,7 @@
         }
 
         function closeItemModal() {
+            stopVoiceListening();
             const modal = document.getElementById('item-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -2056,11 +2169,12 @@
         }
 
         // 點擊彈窗背景關閉彈窗
-        ['item-modal', 'settings-modal', 'confirm-modal', 'scanner-modal', 'camera-modal'].forEach(modalId => {
+        ['item-modal', 'settings-modal', 'confirm-modal', 'scanner-modal', 'camera-modal', 'voice-modal'].forEach(modalId => {
             document.getElementById(modalId).addEventListener('click', (e) => {
                 if (e.target.id === modalId) {
                     if (modalId === 'scanner-modal') closeBarcodeScanner();
                     else if (modalId === 'camera-modal') closeCameraModal();
+                    else if (modalId === 'voice-modal') closeVoiceModal();
                     else {
                         e.target.classList.add('hidden');
                         e.target.classList.remove('flex');
@@ -2073,6 +2187,7 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeLightbox();
+                closeVoiceModal();
                 closeCameraModal();
                 closeBarcodeScanner();
                 closeItemModal();
@@ -2083,10 +2198,229 @@
 
         /**
          * ============================================================================
+         * 語音智能錄入與自然語言解析 (Web Speech API & NLP Parser)
+         * ============================================================================
+         */
+        function openQuickVoice() {
+            isQuickVoiceMode = true;
+            openVoiceModal();
+        }
+
+        function openVoiceModal() {
+            const t = getT();
+            const modal = document.getElementById('voice-modal');
+            document.getElementById('voice-transcript-box').value = '';
+            document.getElementById('voice-status-text').textContent = t.voiceReady;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons({ root: modal });
+
+            // 自動啟動語音聆聽
+            startVoiceListening();
+        }
+
+        function closeVoiceModal() {
+            stopVoiceListening();
+            const modal = document.getElementById('voice-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleVoiceListening() {
+            if (isVoiceListening) {
+                stopVoiceListening();
+            } else {
+                startVoiceListening();
+            }
+        }
+
+        function updateVoiceUI(listening, statusOverride = null) {
+            const t = getT();
+            const pulse = document.getElementById('voice-pulse-ring');
+            const btn = document.getElementById('voice-mic-btn');
+            const statusText = document.getElementById('voice-status-text');
+
+            if (listening) {
+                pulse.classList.remove('hidden');
+                btn.classList.add('bg-rose-500', 'hover:bg-rose-600');
+                btn.classList.remove('bg-sky-500', 'hover:bg-sky-600');
+                statusText.textContent = statusOverride || t.voiceListening;
+            } else {
+                pulse.classList.add('hidden');
+                btn.classList.remove('bg-rose-500', 'hover:bg-rose-600');
+                btn.classList.add('bg-sky-500', 'hover:bg-sky-600');
+                statusText.textContent = statusOverride || t.voiceReady;
+            }
+        }
+
+        function startVoiceListening() {
+            const t = getT();
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                updateVoiceUI(false, t.voiceUnsupported);
+                return;
+            }
+
+            stopVoiceListening();
+
+            try {
+                speechRecognition = new SpeechRecognition();
+                // 依當前介面語言設定語音識別語系
+                if (state.settings.lang === 'zh-CN') speechRecognition.lang = 'zh-CN';
+                else if (state.settings.lang === 'zh-TW') speechRecognition.lang = 'zh-TW';
+                else speechRecognition.lang = 'en-US';
+
+                speechRecognition.interimResults = true;
+                speechRecognition.continuous = false;
+
+                speechRecognition.onstart = () => {
+                    isVoiceListening = true;
+                    updateVoiceUI(true);
+                };
+
+                speechRecognition.onresult = (event) => {
+                    let transcript = '';
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        transcript += event.results[i][0].transcript;
+                    }
+                    document.getElementById('voice-transcript-box').value = transcript;
+                };
+
+                speechRecognition.onerror = (event) => {
+                    isVoiceListening = false;
+                    if (event.error === 'no-speech') {
+                        updateVoiceUI(false, t.voiceNoSpeech);
+                    } else {
+                        updateVoiceUI(false, t.voiceError(event.error));
+                    }
+                };
+
+                speechRecognition.onend = () => {
+                    isVoiceListening = false;
+                    updateVoiceUI(false);
+                };
+
+                speechRecognition.start();
+            } catch (err) {
+                console.warn('SpeechRecognition start error:', err);
+                isVoiceListening = false;
+                updateVoiceUI(false, t.voiceUnsupported);
+            }
+        }
+
+        function stopVoiceListening() {
+            if (speechRecognition) {
+                try {
+                    speechRecognition.stop();
+                } catch (e) {
+                    // ignore
+                }
+                speechRecognition = null;
+            }
+            isVoiceListening = false;
+            updateVoiceUI(false);
+        }
+
+        // 中文數字轉阿拉伯數字輔助（一~十、兩）
+        function normalizeChineseNumbers(str) {
+            const map = { '零': 0, '一': 1, '二': 2, '两': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+            return str
+                .replace(/十([一二三四五六七八九])/g, (_, d) => String(10 + map[d]))
+                .replace(/([二三四五六七八九])十([一二三四五六七八九]?)/g, (_, d1, d2) => String(map[d1] * 10 + (d2 ? map[d2] : 0)))
+                .replace(/[零一二两兩三四五六七八九十]/g, (ch) => map[ch] !== undefined ? String(map[ch]) : ch);
+        }
+
+        // 解析自然語言語音文字並自動填入新增表單
+        function applyVoiceTranscript() {
+            const t = getT();
+            const rawText = document.getElementById('voice-transcript-box').value.trim();
+            if (!rawText) return;
+
+            closeVoiceModal();
+
+            if (isQuickVoiceMode) {
+                isQuickVoiceMode = false;
+                openItemModal();
+            }
+
+            let working = normalizeChineseNumbers(rawText);
+            let parsedExpiry = null;
+            let parsedQuantity = '';
+
+            // 1. 解析到期日期（支援：YYYY年M月D日、M月D日、N天後、N個月後、明天/後天、in N days）
+            const fullDateMatch = working.match(/(\d{4})\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})\s*[日号號]?/);
+            const monthDayMatch = working.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号號]?/);
+            const daysLaterMatch = working.match(/(\d+)\s*(?:天|日)(?:之?后|之後|内|內)?(?:过期|過期|到期)?/) || working.match(/(?:in|after)\s+(\d+)\s*days?/i);
+            const weeksLaterMatch = working.match(/(\d+)\s*(?:周|週|星期|礼拜|禮拜)(?:之?后|之後)?/) || working.match(/(?:in|after)\s+(\d+)\s*weeks?/i);
+            const monthsLaterMatch = working.match(/(\d+)\s*个?月(?:之?后|之後)?/) || working.match(/(?:in|after)\s+(\d+)\s*months?/i);
+
+            if (fullDateMatch) {
+                const y = parseInt(fullDateMatch[1], 10);
+                const m = String(parseInt(fullDateMatch[2], 10)).padStart(2, '0');
+                const d = String(parseInt(fullDateMatch[3], 10)).padStart(2, '0');
+                parsedExpiry = `${y}-${m}-${d}`;
+                working = working.replace(fullDateMatch[0], ' ');
+            } else if (monthDayMatch) {
+                const now = getTodayMidnight();
+                let y = now.getFullYear();
+                const mNum = parseInt(monthDayMatch[1], 10);
+                const dNum = parseInt(monthDayMatch[2], 10);
+                // 若月份明顯小於當前月份，推測為明年
+                if (mNum < (now.getMonth() + 1) - 1) y += 1;
+                parsedExpiry = `${y}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+                working = working.replace(monthDayMatch[0], ' ');
+            } else if (daysLaterMatch) {
+                parsedExpiry = getOffsetDateISO(parseInt(daysLaterMatch[1], 10));
+                working = working.replace(daysLaterMatch[0], ' ');
+            } else if (weeksLaterMatch) {
+                parsedExpiry = getOffsetDateISO(parseInt(weeksLaterMatch[1], 10) * 7);
+                working = working.replace(weeksLaterMatch[0], ' ');
+            } else if (monthsLaterMatch) {
+                parsedExpiry = getOffsetDateISO(parseInt(monthsLaterMatch[1], 10) * 30);
+                working = working.replace(monthsLaterMatch[0], ' ');
+            } else if (/明天|明日|tomorrow/i.test(working)) {
+                parsedExpiry = getOffsetDateISO(1);
+                working = working.replace(/明天|明日|tomorrow/gi, ' ');
+            } else if (/后天|後天/.test(working)) {
+                parsedExpiry = getOffsetDateISO(2);
+                working = working.replace(/后天|後天/g, ' ');
+            }
+
+            // 清理殘留的「過期 / 到期 / expires」詞彙
+            working = working.replace(/(?:过期|過期|到期|expires?\s*(?:in|on)?)/gi, ' ');
+
+            // 2. 解析數量與單位（例如：2瓶、500克、3袋、1盒、2 bottles）
+            const qtyMatch = working.match(/(\d+(?:\.\d+)?)\s*(瓶|盒|袋|包|个|個|罐|听|聽|箱|斤|公斤|克|g|kg|ml|l|升|片|块|塊|根|条|條|颗|顆|只|隻|bottles?|packs?|boxes?|pcs?|cans?)/i);
+            if (qtyMatch) {
+                parsedQuantity = `${qtyMatch[1]} ${qtyMatch[2]}`;
+                working = working.replace(qtyMatch[0], ' ');
+            }
+
+            // 3. 剩餘文字清理標點後作為食品名稱
+            const cleanedName = working.replace(/[，。！？、,.!?；;：:]+/g, ' ').replace(/\s+/g, ' ').trim() || rawText;
+
+            document.getElementById('item-name').value = cleanedName;
+            if (parsedQuantity) {
+                document.getElementById('item-quantity').value = parsedQuantity;
+            }
+            if (parsedExpiry) {
+                document.getElementById('item-expiry').value = parsedExpiry;
+            }
+
+            // 4. 根據食品名稱自動推薦存放分類
+            const inferredCat = inferCategoryFromChineseName(cleanedName) || mapOffTagsToCategory([cleanedName]);
+            if (inferredCat && CATEGORY_META[inferredCat]) {
+                document.getElementById('item-category').value = inferredCat;
+            }
+
+            showToast(t.toastVoiceParsed(cleanedName), 'success');
+        }
+
+        /**
+         * ============================================================================
          * 條碼掃描與商品自動查詢 (Barcode Scanner & Open Food Facts API)
          * ============================================================================
          */
-        // 從頂部導覽列觸發快捷掃碼（掃完自動打開新增表單）
         function openQuickScan() {
             isQuickScanMode = true;
             openBarcodeScanner();
@@ -2097,20 +2431,13 @@
             const modal = document.getElementById('scanner-modal');
             const statusBox = document.getElementById('scanner-status-box');
             const statusText = document.getElementById('scanner-status-text');
-            document.getElementById('manual-barcode-input').value = '';
-            document.getElementById('barcode-lookup-loading').classList.add('hidden');
 
+            document.getElementById('manual-barcode-input').value = '';
             statusBox.classList.remove('hidden');
             statusText.textContent = t.scannerStarting;
-
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             lucide.createIcons({ root: modal });
-
-            if (typeof Html5Qrcode === 'undefined') {
-                statusText.textContent = t.scannerPermissionDenied;
-                return;
-            }
 
             try {
                 if (!html5QrScanner) {
@@ -2123,24 +2450,21 @@
 
                 await html5QrScanner.start(
                     { facingMode: 'environment' },
-                    {
-                        fps: 10,
-                        qrbox: { width: 250, height: 140 },
-                        aspectRatio: 1.5
-                    },
+                    { fps: 10, qrbox: { width: 250, height: 140 } },
                     async (decodedText) => {
-                        // 掃描成功後立即停止鏡頭並查詢商品
                         await closeBarcodeScanner();
                         await processScannedBarcode(decodedText);
                     },
                     () => {
-                        // 逐幀掃描未偵測到條碼時忽略
+                        // 忽略單幀未掃描到條碼的錯誤
                     }
                 );
                 isScannerRunning = true;
                 statusBox.classList.add('hidden');
             } catch (err) {
-                console.warn('Camera barcode scanner start failed:', err);
+                console.warn('Camera barcode scanner unavailable:', err);
+                isScannerRunning = false;
+                statusBox.classList.remove('hidden');
                 statusText.textContent = t.scannerPermissionDenied;
             }
         }
