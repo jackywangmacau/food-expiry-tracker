@@ -1,4 +1,3 @@
-<selection-tag><!DOCTYPE html>
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -60,15 +59,12 @@
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-                <!-- 語音快速錄入 -->
                 <button id="voice-quick-btn" onclick="startVoiceInput()" class="relative p-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 transition-colors" title="語音錄入">
                     <i data-lucide="mic" class="w-4 h-4"></i>
                 </button>
-                <!-- 語言切換 -->
                 <button id="lang-btn" onclick="toggleLanguage()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
                     繁體
                 </button>
-                <!-- 設定按鈕 -->
                 <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors" title="設定">
                     <i data-lucide="settings" class="w-4 h-4"></i>
                 </button>
@@ -78,8 +74,6 @@
 
     <!-- 主內容區 -->
     <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
-
-        <!-- 到期狀態統計卡片 -->
         <section class="grid grid-cols-3 gap-2.5 sm:gap-3">
             <button onclick="setStatusFilter('all')" id="stat-card-all" class="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm text-left transition-all hover:border-emerald-300">
                 <div class="flex items-center justify-between mb-1">
@@ -106,7 +100,6 @@
             </button>
         </section>
 
-        <!-- 搜尋與操作列 -->
         <section class="flex flex-col sm:flex-row gap-2">
             <div class="relative flex-1">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
@@ -124,17 +117,9 @@
             </div>
         </section>
 
-        <!-- 分類篩選標籤 -->
-        <section class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="category-tabs">
-            <!-- 由 JS 動態生成 -->
-        </section>
+        <section class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="category-tabs"></section>
+        <section id="items-container" class="space-y-2.5"></section>
 
-        <!-- 食品清單 -->
-        <section id="items-container" class="space-y-2.5">
-            <!-- 由 JS 動態生成 -->
-        </section>
-
-        <!-- 空狀態提示 -->
         <div id="empty-state" class="py-14 text-center">
             <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-3xl">🥫</div>
             <h3 id="empty-title" class="text-base font-semibold text-slate-700">目前沒有食品記錄</h3>
@@ -168,11 +153,8 @@
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-
             <form id="item-form" onsubmit="handleFormSubmit(event)" class="p-5 space-y-4">
                 <input type="hidden" id="item-id">
-
-                <!-- 照片區 -->
                 <div class="flex items-center gap-4">
                     <div id="photo-preview-box" class="w-20 h-20 rounded-2xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
                         <i data-lucide="camera" class="w-6 h-6 text-slate-400"></i>
@@ -188,14 +170,10 @@
                         <span class="text-[11px] text-slate-400">圖片會自動輕量壓縮並儲存至 IndexedDB 大容量資料庫。</span>
                     </div>
                 </div>
-
-                <!-- 名稱 -->
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">食品名稱 *</label>
                     <input type="text" id="item-name" required placeholder="例如：鮮牛奶、有機雞蛋" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
                 </div>
-
-                <!-- 數量與條碼 -->
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1.5">數量 / 規格</label>
@@ -211,8 +189,6 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- 分類與到期日 -->
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1.5">存放分類</label>
@@ -230,13 +206,10 @@
                         <input type="date" id="item-expiry" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
                     </div>
                 </div>
-
-                <!-- 備註 -->
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">備註 (選填)</label>
                     <textarea id="item-notes" rows="2" placeholder="例如：開封後需 3 天內喝完" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 resize-none"></textarea>
                 </div>
-
                 <div class="pt-2 flex gap-2.5">
                     <button type="button" onclick="closeItemModal()" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-colors">取消</button>
                     <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">儲存食品</button>
@@ -274,9 +247,7 @@
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-
             <div class="p-5 space-y-5">
-                <!-- 提醒設定 -->
                 <div class="space-y-3">
                     <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                         <i data-lucide="bell" class="w-4 h-4 text-emerald-600"></i>
@@ -287,8 +258,6 @@
                         <input type="number" id="setting-remind-days" min="1" max="30" value="3" class="w-20 px-3 py-1.5 rounded-xl border border-slate-200 text-sm text-center bg-white">
                     </div>
                 </div>
-
-                <!-- 家庭雲端即時同步 -->
                 <div class="space-y-3 border-t border-slate-100 pt-4">
                     <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                         <i data-lucide="cloud" class="w-4 h-4 text-emerald-600"></i>
@@ -307,8 +276,6 @@
                         </button>
                     </div>
                 </div>
-
-                <!-- RollToolsApi -->
                 <div class="space-y-3 border-t border-slate-100 pt-4">
                     <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                         <i data-lucide="barcode" class="w-4 h-4 text-emerald-600"></i>
@@ -319,8 +286,6 @@
                         <input type="text" id="setting-roll-app-secret" placeholder="App Secret" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
                     </div>
                 </div>
-
-                <!-- 資料備份與空間管理 -->
                 <div class="space-y-3 border-t border-slate-100 pt-4">
                     <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                         <i data-lucide="database" class="w-4 h-4 text-emerald-600"></i>
@@ -339,7 +304,6 @@
                         🧹 清理所有照片釋放空間 (保留食品紀錄)
                     </button>
                 </div>
-
                 <div class="pt-2">
                     <button type="button" onclick="saveSettings()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">
                         完成並應用
@@ -358,9 +322,6 @@
     <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg transition-all"></div>
 
     <script>
-        // ============================================================
-        // 1. 全域常數與狀態管理
-        // ============================================================
         const FIREBASE_DB_URL = 'https://studio-6524451917-8696a-default-rtdb.asia-southeast1.firebasedatabase.app';
         const STORAGE_KEYS = {
             SETTINGS: 'food_expiry_settings_v1',
@@ -377,14 +338,7 @@
 
         let items = [];
         let barcodeDb = {};
-        let settings = {
-            lang: 'zh-TW',
-            remindDays: 3,
-            familyId: '',
-            rollAppId: '',
-            rollAppSecret: ''
-        };
-
+        let settings = { lang: 'zh-TW', remindDays: 3, familyId: '', rollAppId: '', rollAppSecret: '' };
         let currentStatusFilter = 'all';
         let currentCategoryFilter = 'all';
         let currentSearchQuery = '';
@@ -440,36 +394,19 @@
             } catch (e) {}
         }
 
-        // ============================================================
-        // 2. IndexedDB 大容量儲存引擎 (附逾時保護與降級機制)
-        // ============================================================
         function openIDB() {
             return new Promise((resolve, reject) => {
-                if (!window.indexedDB) {
-                    reject(new Error('No IndexedDB'));
-                    return;
-                }
+                if (!window.indexedDB) { reject(new Error('No IndexedDB')); return; }
                 const timer = setTimeout(() => reject(new Error('IndexedDB timeout')), 1200);
                 try {
                     const req = indexedDB.open(IDB_NAME, IDB_VERSION);
                     req.onupgradeneeded = (e) => {
                         const db = e.target.result;
-                        if (!db.objectStoreNames.contains(IDB_STORE)) {
-                            db.createObjectStore(IDB_STORE);
-                        }
+                        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
                     };
-                    req.onsuccess = (e) => {
-                        clearTimeout(timer);
-                        resolve(e.target.result);
-                    };
-                    req.onerror = (e) => {
-                        clearTimeout(timer);
-                        reject(e.target.error);
-                    };
-                } catch (err) {
-                    clearTimeout(timer);
-                    reject(err);
-                }
+                    req.onsuccess = (e) => { clearTimeout(timer); resolve(e.target.result); };
+                    req.onerror = (e) => { clearTimeout(timer); reject(e.target.error); };
+                } catch (err) { clearTimeout(timer); reject(err); }
             });
         }
 
@@ -478,14 +415,11 @@
                 const db = await openIDB();
                 return new Promise((resolve, reject) => {
                     const tx = db.transaction(IDB_STORE, 'readonly');
-                    const store = tx.objectStore(IDB_STORE);
-                    const req = store.get(key);
+                    const req = tx.objectStore(IDB_STORE).get(key);
                     req.onsuccess = () => resolve(req.result);
                     req.onerror = () => reject(req.error);
                 });
-            } catch (e) {
-                return undefined;
-            }
+            } catch (e) { return undefined; }
         }
 
         async function idbSet(key, value) {
@@ -493,28 +427,20 @@
                 const db = await openIDB();
                 return new Promise((resolve, reject) => {
                     const tx = db.transaction(IDB_STORE, 'readwrite');
-                    const store = tx.objectStore(IDB_STORE);
-                    const req = store.put(value, key);
+                    const req = tx.objectStore(IDB_STORE).put(value, key);
                     req.onsuccess = () => resolve(true);
                     req.onerror = () => reject(req.error);
                 });
             } catch (e) {
-                try {
-                    localStorage.setItem(key, JSON.stringify(value));
-                } catch (lsErr) {}
+                try { localStorage.setItem(key, JSON.stringify(value)); } catch (lsErr) {}
                 return false;
             }
         }
 
-        // ============================================================
-        // 3. 儲存與自動遷移舊版 localStorage 資料
-        // ============================================================
         async function loadFromStorage() {
             try {
                 const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS) || localStorage.getItem(STORAGE_KEYS.OLD_SETTINGS);
-                if (rawSettings) {
-                    settings = { ...settings, ...JSON.parse(rawSettings) };
-                }
+                if (rawSettings) settings = { ...settings, ...JSON.parse(rawSettings) };
             } catch (e) {}
 
             const idbItems = await idbGet(STORAGE_KEYS.ITEMS);
@@ -583,9 +509,6 @@
             }
         }
 
-        // ============================================================
-        // 4. Firebase Realtime Database 家庭雲端即時同步
-        // ============================================================
         function getActiveFamilyId() {
             const inputEl = document.getElementById('setting-family-id');
             const modalEl = document.getElementById('settings-modal');
@@ -606,7 +529,6 @@
             const txt = document.getElementById('sync-status-text');
             const t = UI_TEXT[settings.lang] || UI_TEXT['zh-TW'];
             if (!dot || !txt) return;
-
             if (!settings.familyId) {
                 dot.className = 'w-2 h-2 rounded-full bg-slate-300';
                 txt.textContent = t.localMode;
@@ -625,23 +547,16 @@
         async function uploadAllToFirebase(manual = false) {
             const activeId = getActiveFamilyId();
             const url = getFamilyDbUrl(activeId);
-            if (!url) {
-                if (manual) showToast('請先輸入家庭同步代碼');
-                return;
-            }
+            if (!url) { if (manual) showToast('請先輸入家庭同步代碼'); return; }
             if (manual && activeId !== settings.familyId) {
                 settings.familyId = activeId;
                 saveSettingsToStorage();
             }
             try {
-                const payload = {
-                    items: items,
-                    updatedAt: Date.now()
-                };
                 const res = await fetch(url, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({ items: items, updatedAt: Date.now() })
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 updateSyncStatusBadge('connected');
@@ -655,10 +570,7 @@
         async function pullFromFirebaseOnce() {
             const activeId = getActiveFamilyId();
             const url = getFamilyDbUrl(activeId);
-            if (!url) {
-                showToast('請先輸入家庭同步代碼');
-                return;
-            }
+            if (!url) { showToast('請先輸入家庭同步代碼'); return; }
             if (activeId !== settings.familyId) {
                 settings.familyId = activeId;
                 saveSettingsToStorage();
@@ -689,41 +601,10 @@
             }
         }
 
-        async function pullFromFirebaseOnce() {
-            const url = getFamilyDbUrl();
-            if (!url) {
-                showToast('請先輸入家庭同步代碼');
-                return;
-            }
-            try {
-                const res = await fetch(url);
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                const data = await res.json();
-                if (data && Array.isArray(data.items)) {
-                    isApplyingRemoteUpdate = true;
-                    items = normalizeItems(data.items);
-                    await saveItemsToStorage(true);
-                    renderAll();
-                    isApplyingRemoteUpdate = false;
-                    showToast('✅ 已從雲端拉取最新資料');
-                } else {
-                    showToast('雲端目前沒有資料');
-                }
-            } catch (e) {
-                showToast('❌ 拉取失敗，請檢查網路');
-            }
-        }
-
         function startFirebaseFamilySync() {
-            if (firebaseEventSource) {
-                firebaseEventSource.close();
-                firebaseEventSource = null;
-            }
+            if (firebaseEventSource) { firebaseEventSource.close(); firebaseEventSource = null; }
             const url = getFamilyDbUrl();
-            if (!url) {
-                updateSyncStatusBadge('local');
-                return;
-            }
+            if (!url) { updateSyncStatusBadge('local'); return; }
             updateSyncStatusBadge('syncing');
             try {
                 firebaseEventSource = new EventSource(url);
@@ -741,27 +622,17 @@
                     } catch (err) {}
                 });
                 firebaseEventSource.onerror = () => updateSyncStatusBadge('error');
-            } catch (e) {
-                updateSyncStatusBadge('error');
-            }
+            } catch (e) { updateSyncStatusBadge('error'); }
         }
 
-        // ============================================================
-        // 5. 核心 UI 渲染與篩選
-        // ============================================================
         function getDaysUntilExpiry(expiryStr) {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
+            const today = new Date(); today.setHours(0, 0, 0, 0);
             const target = new Date(expiryStr + 'T00:00:00');
             return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
         }
 
         function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
         function renderAll() {
@@ -803,23 +674,17 @@
             }
 
             const q = currentSearchQuery.trim().toLowerCase();
-            const filtered = items
-                .filter(item => {
-                    const days = getDaysUntilExpiry(item.expiry);
-                    if (currentStatusFilter === 'expired' && days >= 0) return false;
-                    if (currentStatusFilter === 'expiring' && (days < 0 || days > settings.remindDays)) return false;
-                    if (currentCategoryFilter !== 'all' && item.category !== currentCategoryFilter) return false;
-                    if (q) {
-                        const hay = `${item.name} ${item.barcode} ${item.notes} ${item.quantity}`.toLowerCase();
-                        if (!hay.includes(q)) return false;
-                    }
-                    return true;
-                })
-                .sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+            const filtered = items.filter(item => {
+                const days = getDaysUntilExpiry(item.expiry);
+                if (currentStatusFilter === 'expired' && days >= 0) return false;
+                if (currentStatusFilter === 'expiring' && (days < 0 || days > settings.remindDays)) return false;
+                if (currentCategoryFilter !== 'all' && item.category !== currentCategoryFilter) return false;
+                if (q && !`${item.name} ${item.barcode} ${item.notes} ${item.quantity}`.toLowerCase().includes(q)) return false;
+                return true;
+            }).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
 
             const container = el('items-container');
             const emptyState = el('empty-state');
-
             if (container && emptyState) {
                 if (filtered.length === 0) {
                     container.innerHTML = '';
@@ -839,12 +704,10 @@
                         } else if (days <= settings.remindDays) {
                             badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
                         }
-
                         const catInfo = CATEGORY_LABELS[item.category] || CATEGORY_LABELS.fridge;
                         const photoHtml = item.photo
                             ? `<img src="${item.photo}" onclick="openLightbox('${item.photo}')" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 cursor-pointer">`
                             : `<div class="w-16 h-16 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${catInfo.icon}</div>`;
-
                         return `<div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5 hover:border-slate-300 transition-colors">
                             ${photoHtml}
                             <div class="flex-1 min-w-0">
@@ -873,28 +736,12 @@
         function toggleLanguage() {
             const order = ['zh-TW', 'zh-CN', 'en'];
             settings.lang = order[(order.indexOf(settings.lang) + 1) % order.length];
-            saveSettingsToStorage();
-            renderAll();
+            saveSettingsToStorage(); renderAll();
         }
+        function handleSearch(val) { currentSearchQuery = val; renderAll(); }
+        function setStatusFilter(status) { currentStatusFilter = currentStatusFilter === status ? 'all' : status; renderAll(); }
+        function setCategoryFilter(cat) { currentCategoryFilter = cat; renderAll(); }
 
-        function handleSearch(val) {
-            currentSearchQuery = val;
-            renderAll();
-        }
-
-        function setStatusFilter(status) {
-            currentStatusFilter = currentStatusFilter === status ? 'all' : status;
-            renderAll();
-        }
-
-        function setCategoryFilter(cat) {
-            currentCategoryFilter = cat;
-            renderAll();
-        }
-
-        // ============================================================
-        // 6. 新增 / 編輯 / 消耗 CRUD
-        // ============================================================
         function openAddModal(prefill = {}) {
             document.getElementById('modal-title').textContent = '新增食品';
             document.getElementById('item-id').value = '';
@@ -902,8 +749,7 @@
             document.getElementById('item-quantity').value = prefill.quantity || '';
             document.getElementById('item-barcode').value = prefill.barcode || '';
             document.getElementById('item-category').value = prefill.category || 'fridge';
-            const defaultExpiry = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
-            document.getElementById('item-expiry').value = prefill.expiry || defaultExpiry;
+            document.getElementById('item-expiry').value = prefill.expiry || new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
             document.getElementById('item-notes').value = prefill.notes || '';
             currentFormPhoto = prefill.photo || '';
             updateFormPhotoPreview();
@@ -928,9 +774,7 @@
             safeRefreshIcons();
         }
 
-        function closeItemModal() {
-            document.getElementById('item-modal').classList.add('hidden');
-        }
+        function closeItemModal() { document.getElementById('item-modal').classList.add('hidden'); }
 
         async function handleFormSubmit(e) {
             e.preventDefault();
@@ -945,35 +789,25 @@
                 notes: document.getElementById('item-notes').value.trim(),
                 photo: currentFormPhoto
             };
-
             if (data.barcode) {
                 barcodeDb[data.barcode] = { name: data.name, quantity: data.quantity, category: data.category };
                 await saveBarcodeDbToStorage();
             }
-
             if (id) {
                 const idx = items.findIndex(i => i.id === id);
                 if (idx >= 0) items[idx] = data;
-            } else {
-                items.push(data);
-            }
-
+            } else { items.push(data); }
             await saveItemsToStorage();
-            closeItemModal();
-            renderAll();
+            closeItemModal(); renderAll();
             showToast(id ? '✅ 已更新食品資料' : '✅ 已新增食品');
         }
 
         async function consumeItem(id) {
             items = items.filter(i => i.id !== id);
-            await saveItemsToStorage();
-            renderAll();
+            await saveItemsToStorage(); renderAll();
             showToast('✓ 已標記消耗並移除');
         }
 
-        // ============================================================
-        // 7. 圖片壓縮與 Lightbox
-        // ============================================================
         function handlePhotoSelected(e) {
             const file = e.target.files[0];
             if (!file) return;
@@ -1009,23 +843,10 @@
             }
         }
 
-        function clearFormPhoto() {
-            currentFormPhoto = '';
-            updateFormPhotoPreview();
-        }
+        function clearFormPhoto() { currentFormPhoto = ''; updateFormPhotoPreview(); }
+        function openLightbox(src) { document.getElementById('lightbox-img').src = src; document.getElementById('lightbox-modal').classList.remove('hidden'); }
+        function closeLightbox() { document.getElementById('lightbox-modal').classList.add('hidden'); }
 
-        function openLightbox(src) {
-            document.getElementById('lightbox-img').src = src;
-            document.getElementById('lightbox-modal').classList.remove('hidden');
-        }
-
-        function closeLightbox() {
-            document.getElementById('lightbox-modal').classList.add('hidden');
-        }
-
-        // ============================================================
-        // 8. 條碼掃描與雙引擎查詢 (本機庫 -> RollToolsApi -> OpenFoodFacts)
-        // ============================================================
         function openScannerModal(targetForm = false) {
             scannerTargetForm = targetForm;
             document.getElementById('scanner-modal').classList.remove('hidden');
@@ -1035,10 +856,7 @@
                 html5QrCode.start(
                     { facingMode: 'environment' },
                     { fps: 10, qrbox: { width: 220, height: 120 } },
-                    (decodedText) => {
-                        closeScannerModal();
-                        lookupBarcode(decodedText);
-                    },
+                    (decodedText) => { closeScannerModal(); lookupBarcode(decodedText); },
                     () => {}
                 ).catch(() => {
                     document.getElementById('scanner-status').textContent = '無法開啟鏡頭，請手動輸入條碼編號';
@@ -1049,24 +867,19 @@
         }
 
         function closeScannerModal() {
-            if (html5QrCode) {
-                html5QrCode.stop().catch(() => {});
-                html5QrCode = null;
-            }
+            if (html5QrCode) { html5QrCode.stop().catch(() => {}); html5QrCode = null; }
             document.getElementById('scanner-modal').classList.add('hidden');
         }
 
         function handleManualBarcodeLookup() {
             const code = document.getElementById('manual-barcode-input').value.trim();
             if (!code) return;
-            closeScannerModal();
-            lookupBarcode(code);
+            closeScannerModal(); lookupBarcode(code);
         }
 
         async function lookupBarcode(code) {
             showToast(`正在查詢條碼：${code}`);
             let result = barcodeDb[code] ? { ...barcodeDb[code], barcode: code } : { barcode: code };
-
             if (!result.name && settings.rollAppId && settings.rollAppSecret) {
                 try {
                     const res = await fetch(`https://www.mxnzp.com/api/barcode/goods/details?barcode=${encodeURIComponent(code)}&app_id=${encodeURIComponent(settings.rollAppId)}&app_secret=${encodeURIComponent(settings.rollAppSecret)}`);
@@ -1077,7 +890,6 @@
                     }
                 } catch (e) {}
             }
-
             if (!result.name) {
                 try {
                     const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
@@ -1088,53 +900,34 @@
                     }
                 } catch (e) {}
             }
-
             if (scannerTargetForm) {
                 document.getElementById('item-barcode').value = code;
                 if (result.name) document.getElementById('item-name').value = result.name;
                 if (result.quantity) document.getElementById('item-quantity').value = result.quantity;
-            } else {
-                openAddModal(result);
-            }
+            } else { openAddModal(result); }
             showToast(result.name ? `✅ 找到商品：${result.name}` : '未找到名稱，請手動補填');
         }
 
-        // ============================================================
-        // 9. 語音智能錄入 (Web Speech API)
-        // ============================================================
         function startVoiceInput() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) {
-                showToast('此瀏覽器不支援語音辨識');
-                return;
-            }
+            if (!SpeechRecognition) { showToast('此瀏覽器不支援語音辨識'); return; }
             document.getElementById('voice-overlay').classList.remove('hidden');
             document.getElementById('voice-transcript').textContent = '...';
             voiceRecognition = new SpeechRecognition();
             voiceRecognition.lang = settings.lang === 'en' ? 'en-US' : 'zh-TW';
             voiceRecognition.interimResults = true;
             voiceRecognition.continuous = false;
-
             voiceRecognition.onresult = (event) => {
                 const transcript = Array.from(event.results).map(r => r[0].transcript).join('');
                 document.getElementById('voice-transcript').textContent = transcript;
-                if (event.results[0].isFinal) {
-                    stopVoiceInput();
-                    parseVoiceText(transcript);
-                }
+                if (event.results[0].isFinal) { stopVoiceInput(); parseVoiceText(transcript); }
             };
-            voiceRecognition.onerror = () => {
-                stopVoiceInput();
-                showToast('語音辨識失敗或未授權麥克風');
-            };
+            voiceRecognition.onerror = () => { stopVoiceInput(); showToast('語音辨識失敗或未授權麥克風'); };
             voiceRecognition.start();
         }
 
         function stopVoiceInput() {
-            if (voiceRecognition) {
-                voiceRecognition.stop();
-                voiceRecognition = null;
-            }
+            if (voiceRecognition) { voiceRecognition.stop(); voiceRecognition = null; }
             document.getElementById('voice-overlay').classList.add('hidden');
         }
 
@@ -1143,20 +936,15 @@
             const daysMatch = text.match(/(\d+)\s*(天|日|days?)/i);
             if (daysMatch) days = parseInt(daysMatch[1], 10);
             const expiry = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
-
             let category = 'fridge';
             if (/冷凍|冷冻|冰櫃|freezer/i.test(text)) category = 'freezer';
             else if (/常溫|常温|櫥櫃|pantry/i.test(text)) category = 'pantry';
             else if (/菜|果|fruit|veg/i.test(text)) category = 'produce';
             else if (/奶|乳|飲|milk/i.test(text)) category = 'dairy';
-
             const name = text.replace(/\d+\s*(天|日|後|后|到期|過期|过期|days?).*/gi, '').trim() || text;
             openAddModal({ name, category, expiry });
         }
 
-        // ============================================================
-        // 10. 設定、JSON 備份與清理照片
-        // ============================================================
         function openSettingsModal() {
             document.getElementById('setting-remind-days').value = settings.remindDays || 3;
             document.getElementById('setting-family-id').value = settings.familyId || '';
@@ -1165,123 +953,69 @@
             document.getElementById('settings-modal').classList.remove('hidden');
             safeRefreshIcons();
         }
-
-        function closeSettingsModal() {
-            document.getElementById('settings-modal').classList.add('hidden');
-        }
-
+        function closeSettingsModal() { document.getElementById('settings-modal').classList.add('hidden'); }
         function saveSettings() {
             settings.remindDays = Math.max(1, parseInt(document.getElementById('setting-remind-days').value, 10) || 3);
             settings.familyId = document.getElementById('setting-family-id').value.trim();
             settings.rollAppId = document.getElementById('setting-roll-app-id').value.trim();
             settings.rollAppSecret = document.getElementById('setting-roll-app-secret').value.trim();
-            saveSettingsToStorage();
-            closeSettingsModal();
-            startFirebaseFamilySync();
-            renderAll();
+            saveSettingsToStorage(); closeSettingsModal(); startFirebaseFamilySync(); renderAll();
             showToast('✅ 設定已儲存並套用');
         }
 
         function exportBackupJson() {
-            const payload = {
-                version: '2.0',
-                exportedAt: new Date().toISOString(),
-                items: items,
-                barcodeDb: barcodeDb,
-                settings: settings
-            };
+            const payload = { version: '2.0', exportedAt: new Date().toISOString(), items, barcodeDb, settings };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url;
-            a.download = `food_expiry_backup_${new Date().toISOString().split('T')[0]}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('✅ 已匯出 JSON 備份檔');
+            a.href = url; a.download = `food_expiry_backup_${new Date().toISOString().split('T')[0]}.json`; a.click();
+            URL.revokeObjectURL(url); showToast('✅ 已匯出 JSON 備份檔');
         }
 
         async function importBackupJson(e) {
             const file = e.target.files[0];
             if (!file) return;
             try {
-                const text = await file.text();
-                const data = JSON.parse(text);
-                if (Array.isArray(data.items)) {
-                    items = normalizeItems(data.items);
-                    await saveItemsToStorage();
-                }
-                if (data.barcodeDb) {
-                    barcodeDb = data.barcodeDb;
-                    await saveBarcodeDbToStorage();
-                }
-                renderAll();
-                showToast(`✅ 成功還原 ${items.length} 筆食品`);
-            } catch (err) {
-                showToast('❌ 備份檔格式錯誤');
-            }
+                const data = JSON.parse(await file.text());
+                if (Array.isArray(data.items)) { items = normalizeItems(data.items); await saveItemsToStorage(); }
+                if (data.barcodeDb) { barcodeDb = data.barcodeDb; await saveBarcodeDbToStorage(); }
+                renderAll(); showToast(`✅ 成功還原 ${items.length} 筆食品`);
+            } catch (err) { showToast('❌ 備份檔格式錯誤'); }
         }
 
         async function cleanupAllPhotos() {
             items = items.map(i => ({ ...i, photo: '' }));
-            await saveItemsToStorage();
-            renderAll();
+            await saveItemsToStorage(); renderAll();
             showToast('🧹 已清理所有照片並釋放空間');
         }
 
         function showToast(msg) {
             const el = document.getElementById('toast');
             if (!el) return;
-            el.textContent = msg;
-            el.classList.remove('hidden');
+            el.textContent = msg; el.classList.remove('hidden');
             clearTimeout(window._toastTimer);
             window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
         }
 
-        // ============================================================
-        // 11. 動態 PWA 安裝清單與 PNG 圖示
-        // ============================================================
         function initPWA() {
             try {
                 const createIconDataUrl = (size) => {
                     const canvas = document.createElement('canvas');
-                    canvas.width = size;
-                    canvas.height = size;
+                    canvas.width = size; canvas.height = size;
                     const ctx = canvas.getContext('2d');
                     const grad = ctx.createLinearGradient(0, 0, size, size);
-                    grad.addColorStop(0, '#10b981');
-                    grad.addColorStop(1, '#0d9488');
+                    grad.addColorStop(0, '#10b981'); grad.addColorStop(1, '#0d9488');
                     ctx.fillStyle = grad;
                     const r = size * 0.22;
-                    ctx.beginPath();
-                    ctx.moveTo(r, 0);
-                    ctx.arcTo(size, 0, size, size, r);
-                    ctx.arcTo(size, size, 0, size, r);
-                    ctx.arcTo(0, size, 0, 0, r);
-                    ctx.arcTo(0, 0, size, 0, r);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = `bold ${Math.round(size * 0.52)}px sans-serif`;
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
+                    ctx.beginPath(); ctx.moveTo(r, 0); ctx.arcTo(size, 0, size, size, r); ctx.arcTo(size, size, 0, size, r); ctx.arcTo(0, size, 0, 0, r); ctx.arcTo(0, 0, size, 0, r); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = '#ffffff'; ctx.font = `bold ${Math.round(size * 0.52)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                     ctx.fillText('🥬', size / 2, size / 2 + size * 0.04);
                     return canvas.toDataURL('image/png');
                 };
-
                 const icon192 = createIconDataUrl(192);
                 const icon512 = createIconDataUrl(512);
-
-                const appleIcon = document.createElement('link');
-                appleIcon.rel = 'apple-touch-icon';
-                appleIcon.href = icon192;
-                document.head.appendChild(appleIcon);
-
-                const favIcon = document.createElement('link');
-                favIcon.rel = 'icon';
-                favIcon.type = 'image/png';
-                favIcon.href = icon192;
-                document.head.appendChild(favIcon);
-
+                const appleIcon = document.createElement('link'); appleIcon.rel = 'apple-touch-icon'; appleIcon.href = icon192; document.head.appendChild(appleIcon);
+                const favIcon = document.createElement('link'); favIcon.rel = 'icon'; favIcon.type = 'image/png'; favIcon.href = icon192; document.head.appendChild(favIcon);
                 const manifest = {
                     name: '食品保质期管家 | Food Expiry Tracker',
                     short_name: '保质期管家',
@@ -1295,19 +1029,13 @@
                         { src: icon512, sizes: '512x512', type: 'image/png' }
                     ]
                 };
-
-                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-                const manifestUrl = URL.createObjectURL(manifestBlob);
                 const manifestLink = document.createElement('link');
                 manifestLink.rel = 'manifest';
-                manifestLink.href = manifestUrl;
+                manifestLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
                 document.head.appendChild(manifestLink);
             } catch (e) {}
         }
 
-        // ============================================================
-        // 12. 啟動應用 (先渲染主頁骨架，再非同步載入資料避免卡住)
-        // ============================================================
         window.addEventListener('DOMContentLoaded', async () => {
             renderAll();
             initPWA();
