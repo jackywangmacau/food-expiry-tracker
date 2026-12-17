@@ -325,7 +325,7 @@
                     </div>
                     <button type="button" onclick="clearAllPhotosToFreeSpace()" id="btn-clear-all-photos" class="w-full py-2 px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-700 inline-flex items-center justify-center gap-1.5 transition-colors">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        <span>清理旧照片以释放本地空间（保留食品记录）</span>
+                        <span>清理旧照片以释放空间（保留食品记录）</span>
                     </button>
                 </div>
 
@@ -352,6 +352,54 @@
             BARCODE_DB: 'food_expiry_barcode_db_v1'
         };
         const FIREBASE_DB_URL = 'https://studio-6524451917-8696a-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+        // IndexedDB 大容量本地資料庫設定（存放 items 含照片 與 barcodeDb）
+        const IDB_NAME = 'FoodExpiryTrackerDB';
+        const IDB_VERSION = 1;
+        const IDB_STORE = 'kv_store';
+        let idbPromise = null;
+
+        function openIDB() {
+            if (idbPromise) return idbPromise;
+            idbPromise = new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('IndexedDB not supported'));
+                    return;
+                }
+                const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE);
+                    }
+                };
+                req.onsuccess = (e) => resolve(e.target.result);
+                req.onerror = (e) => reject(e.target.error);
+            });
+            return idbPromise;
+        }
+
+        async function idbGet(key) {
+            const db = await openIDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE, 'readonly');
+                const store = tx.objectStore(IDB_STORE);
+                const req = store.get(key);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function idbSet(key, value) {
+            const db = await openIDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                const store = tx.objectStore(IDB_STORE);
+                const req = store.put(value, key);
+                req.onsuccess = () => resolve(true);
+                req.onerror = () => reject(req.error);
+            });
+        }
 
         const I18N = {
             'zh-CN': {
@@ -588,64 +636,87 @@
             }, 2600);
         }
 
-        function loadFromStorage() {
+        async function loadFromStorage() {
             try {
-                // 讀取食品清單（優先讀取新版 key，找不到則自動讀取 food_tracker_items_v1 等舊版 key）
-                let rawItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
-                if (!rawItems) {
-                    const legacyKeys = ['food_tracker_items_v1', 'food_expiry_items', 'foodItems', 'expiry_items', 'food_tracker_items'];
-                    for (const k of legacyKeys) {
-                        const found = localStorage.getItem(k);
-                        if (found) {
-                            rawItems = found;
-                            break;
-                        }
-                    }
-                }
-                if (rawItems) {
-                    const parsed = JSON.parse(rawItems);
-                    if (Array.isArray(parsed)) {
-                        // 自動將舊版欄位 expiryDate 統一相容為 expiry，image 相容為 photo
-                        state.items = parsed.map(item => ({
-                            ...item,
-                            expiry: item.expiry || item.expiryDate || item.date || '',
-                            photo: item.photo || item.image || ''
-                        })).filter(item => item && item.name);
-                        // 同步寫入新版 key，確保後續儲存一致
-                        localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(state.items));
-                    }
-                }
-
-                // 讀取設定（相容 food_tracker_settings_v1）
-                let rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-                if (!rawSettings) {
-                    rawSettings = localStorage.getItem('food_tracker_settings_v1');
-                }
+                // 1. 讀取 settings（輕量資料放 localStorage）
+                let rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS) || localStorage.getItem('food_tracker_settings_v1');
                 if (rawSettings) {
                     state.settings = { ...state.settings, ...JSON.parse(rawSettings) };
                 }
 
-                // 讀取條碼記憶庫（相容 food_tracker_barcode_db_v1）
-                let rawBarcode = localStorage.getItem(STORAGE_KEYS.BARCODE_DB);
-                if (!rawBarcode) {
-                    rawBarcode = localStorage.getItem('food_tracker_barcode_db_v1');
+                // 2. 優先從 IndexedDB 讀取 items
+                let idbItems = null;
+                try {
+                    idbItems = await idbGet('items');
+                } catch (err) {
+                    console.warn('IDB read failed, falling back to localStorage:', err);
                 }
-                if (rawBarcode) {
-                    state.barcodeDb = JSON.parse(rawBarcode) || {};
+
+                if (Array.isArray(idbItems)) {
+                    state.items = idbItems;
+                } else {
+                    // 自動遷移舊版 localStorage 資料（包含 food_tracker_items_v1）
+                    const legacyKeys = [STORAGE_KEYS.ITEMS, 'food_tracker_items_v1', 'food_expiry_items', 'foodItems', 'expiry_items', 'food_tracker_items'];
+                    let migratedItems = null;
+                    for (const k of legacyKeys) {
+                        const found = localStorage.getItem(k);
+                        if (found) {
+                            try {
+                                const parsed = JSON.parse(found);
+                                if (Array.isArray(parsed)) {
+                                    migratedItems = parsed.map(item => ({
+                                        ...item,
+                                        expiry: item.expiry || item.expiryDate || item.date || '',
+                                        photo: item.photo || item.image || ''
+                                    })).filter(item => item && item.name);
+                                    break;
+                                }
+                            } catch (e) {}
+                        }
+                    }
+                    if (migratedItems) {
+                        state.items = migratedItems;
+                        try {
+                            await idbSet('items', state.items);
+                            // 遷移成功後清除 localStorage 中肥大的舊食品紀錄，徹底釋放空間給 settings
+                            legacyKeys.forEach(k => localStorage.removeItem(k));
+                        } catch (e) {}
+                    }
+                }
+
+                // 3. 優先從 IndexedDB 讀取 barcodeDb
+                let idbBarcode = null;
+                try {
+                    idbBarcode = await idbGet('barcodeDb');
+                } catch (err) {}
+
+                if (idbBarcode && typeof idbBarcode === 'object') {
+                    state.barcodeDb = idbBarcode;
+                } else {
+                    const rawBarcode = localStorage.getItem(STORAGE_KEYS.BARCODE_DB) || localStorage.getItem('food_tracker_barcode_db_v1');
+                    if (rawBarcode) {
+                        try {
+                            state.barcodeDb = JSON.parse(rawBarcode) || {};
+                            await idbSet('barcodeDb', state.barcodeDb);
+                            localStorage.removeItem(STORAGE_KEYS.BARCODE_DB);
+                            localStorage.removeItem('food_tracker_barcode_db_v1');
+                        } catch (e) {}
+                    }
                 }
             } catch (e) {
                 console.error('Load error:', e);
             }
         }
 
-        function saveItemsToStorage(skipCloudPush = false) {
+        async function saveItemsToStorage(skipCloudPush = false) {
             try {
-                localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(state.items));
+                await idbSet('items', state.items);
                 if (!skipCloudPush && state.settings.familyId) {
                     pushItemsToFirebase();
                 }
                 return true;
             } catch (e) {
+                console.error('IDB save items failed:', e);
                 showToast(getT().toastStorageFull, 'error');
                 return false;
             }
@@ -656,15 +727,15 @@
                 localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
                 return true;
             } catch (e) {
-                console.warn('Settings save failed (storage full):', e);
+                console.warn('Settings save failed:', e);
                 showToast(getT().toastStorageFull, 'error');
                 return false;
             }
         }
 
-        function saveBarcodeDbToStorage() {
+        async function saveBarcodeDbToStorage() {
             try {
-                localStorage.setItem(STORAGE_KEYS.BARCODE_DB, JSON.stringify(state.barcodeDb));
+                await idbSet('barcodeDb', state.barcodeDb);
                 return true;
             } catch (e) {
                 console.warn('Barcode DB save failed:', e);
@@ -1248,14 +1319,14 @@
             const file = e.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (ev) => {
+            reader.onload = async (ev) => {
                 try {
                     const data = JSON.parse(ev.target.result);
                     if (Array.isArray(data.items)) state.items = data.items;
                     if (data.barcodeDb) state.barcodeDb = { ...state.barcodeDb, ...data.barcodeDb };
                     if (data.settings) state.settings = { ...state.settings, ...data.settings };
-                    saveItemsToStorage();
-                    saveBarcodeDbToStorage();
+                    await saveItemsToStorage();
+                    await saveBarcodeDbToStorage();
                     saveSettingsToStorage();
                     renderAll();
                     showToast(`Imported ${state.items.length} items!`, 'success');
@@ -1266,17 +1337,17 @@
             reader.readAsText(file);
         }
 
-        function clearAllPhotosToFreeSpace() {
+        async function clearAllPhotosToFreeSpace() {
             const count = state.items.filter(i => i.photo || i.image).length;
             if (count === 0) {
                 showToast('当前没有可清理的照片', 'info');
                 return;
             }
             state.items = state.items.map(i => ({ ...i, photo: '', image: '' }));
-            if (saveItemsToStorage(false)) {
+            if (await saveItemsToStorage(false)) {
                 saveSettingsToStorage();
                 renderAll();
-                showToast(`已清理 ${count} 张旧照片，本地空间已释放！`, 'success');
+                showToast(`已清理 ${count} 张旧照片！`, 'success');
             }
         }
 
@@ -1366,8 +1437,8 @@
             } catch (err) {}
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            loadFromStorage();
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadFromStorage();
             renderAll();
             startFirebaseFamilySync();
         });
