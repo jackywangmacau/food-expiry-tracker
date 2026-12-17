@@ -333,7 +333,7 @@
         };
 
         const IDB_NAME = 'FoodExpiryTrackerDB';
-        const IDB_VERSION = 1;
+        const IDB_VERSION = 2;
         const IDB_STORE = 'kvStore';
 
         let items = [];
@@ -365,44 +365,18 @@
                 fresh: '新鮮正常', expiring: '即將到期', expired: '已經過期',
                 scan: '掃碼', add: '新增', search: '搜尋食品名稱、條碼或備註...',
                 emptyTitle: '目前沒有食品記錄', emptyDesc: '點擊「新增」、「掃碼」或麥克風按鈕開始記錄吧！',
-                consumed: '已消耗', edit: '編輯', daysLeft: '剩 {n} 天', today: '今天到期', overdue: '過期 {n} 天',
-                localMode: '單機模式', syncing: '連線同步中...', synced: '家庭同步中'
-            },
-            'zh-CN': {
-                title: '食品保质期管家', langBtn: '简体',
-                fresh: '新鲜正常', expiring: '即将到期', expired: '已经过期',
-                scan: '扫码', add: '新增', search: '搜索食品名称、条码或备注...',
-                emptyTitle: '目前没有食品记录', emptyDesc: '点击「新增」、「扫码」或麦克风按钮开始记录吧！',
-                consumed: '已消耗', edit: '编辑', daysLeft: '剩 {n} 天', today: '今天到期', overdue: '过期 {n} 天',
-                localMode: '单机模式', syncing: '连线同步中...', synced: '家庭同步中'
-            },
-            'en': {
-                title: 'Food Expiry Tracker', langBtn: 'EN',
-                fresh: 'Fresh', expiring: 'Expiring', expired: 'Expired',
-                scan: 'Scan', add: 'Add', search: 'Search food, barcode or notes...',
-                emptyTitle: 'No food items yet', emptyDesc: 'Tap Add, Scan or Mic to start tracking!',
-                consumed: 'Done', edit: 'Edit', daysLeft: '{n}d left', today: 'Today', overdue: '{n}d ago',
-                localMode: 'Local Mode', syncing: 'Syncing...', synced: 'Family Synced'
-            }
-        };
-
-        function safeRefreshIcons() {
-            try {
-                if (window.lucide && typeof window.lucide.createIcons === 'function') {
-                    window.lucide.createIcons();
-                }
-            } catch (e) {}
-        }
-
-        function openIDB() {
+        function openIDB(forceVersion = null) {
             return new Promise((resolve, reject) => {
                 if (!window.indexedDB) { reject(new Error('No IndexedDB')); return; }
+                const versionToOpen = forceVersion || IDB_VERSION;
                 const timer = setTimeout(() => reject(new Error('IndexedDB timeout')), 1200);
                 try {
-                    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+                    const req = indexedDB.open(IDB_NAME, versionToOpen);
                     req.onupgradeneeded = (e) => {
                         const db = e.target.result;
-                        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+                        if (!db.objectStoreNames.contains(IDB_STORE)) {
+                            db.createObjectStore(IDB_STORE);
+                        }
                     };
                     req.onsuccess = (e) => { clearTimeout(timer); resolve(e.target.result); };
                     req.onerror = (e) => { clearTimeout(timer); reject(e.target.error); };
@@ -419,7 +393,21 @@
                     req.onsuccess = () => resolve(req.result);
                     req.onerror = () => reject(req.error);
                 });
-            } catch (e) { return undefined; }
+            } catch (e) {
+                if (e && e.name === 'NotFoundError') {
+                    try {
+                        const nextVer = (e.target && e.target.result && e.target.result.version ? e.target.result.version : IDB_VERSION) + 1;
+                        const db2 = await openIDB(nextVer);
+                        return new Promise((resolve) => {
+                            const tx2 = db2.transaction(IDB_STORE, 'readonly');
+                            const req2 = tx2.objectStore(IDB_STORE).get(key);
+                            req2.onsuccess = () => resolve(req2.result);
+                            req2.onerror = () => resolve(undefined);
+                        });
+                    } catch (err2) {}
+                }
+                return undefined;
+            }
         }
 
         async function idbSet(key, value) {
@@ -432,6 +420,18 @@
                     req.onerror = () => reject(req.error);
                 });
             } catch (e) {
+                if (e && e.name === 'NotFoundError') {
+                    try {
+                        const nextVer = (e.target && e.target.result && e.target.result.version ? e.target.result.version : IDB_VERSION) + 1;
+                        const db2 = await openIDB(nextVer);
+                        return new Promise((resolve) => {
+                            const tx2 = db2.transaction(IDB_STORE, 'readwrite');
+                            const req2 = tx2.objectStore(IDB_STORE).put(value, key);
+                            req2.onsuccess = () => resolve(true);
+                            req2.onerror = () => resolve(false);
+                        });
+                    } catch (err2) {}
+                }
                 try { localStorage.setItem(key, JSON.stringify(value)); } catch (lsErr) {}
                 return false;
             }
