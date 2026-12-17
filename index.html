@@ -586,8 +586,30 @@
 
         function loadFromStorage() {
             try {
-                const rawItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
-                if (rawItems) state.items = JSON.parse(rawItems) || [];
+                // 讀取食品清單（同時相容舊版可能使用過的 localStorage key）
+                let rawItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+                if (!rawItems) {
+                    const legacyKeys = ['food_expiry_items', 'foodItems', 'expiry_items', 'food_tracker_items'];
+                    for (const k of legacyKeys) {
+                        const found = localStorage.getItem(k);
+                        if (found) {
+                            rawItems = found;
+                            break;
+                        }
+                    }
+                }
+                if (rawItems) {
+                    const parsed = JSON.parse(rawItems);
+                    if (Array.isArray(parsed)) {
+                        // 自動將舊版欄位 expiryDate 統一相容為 expiry，image 相容為 photo
+                        state.items = parsed.map(item => ({
+                            ...item,
+                            expiry: item.expiry || item.expiryDate || item.date || '',
+                            photo: item.photo || item.image || ''
+                        })).filter(item => item && item.name);
+                    }
+                }
+
                 const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
                 if (rawSettings) state.settings = { ...state.settings, ...JSON.parse(rawSettings) };
                 const rawBarcode = localStorage.getItem(STORAGE_KEYS.BARCODE_DB);
