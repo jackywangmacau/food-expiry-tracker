@@ -585,8 +585,17 @@
         // ============================================================
         // 4. Firebase Realtime Database 家庭雲端即時同步
         // ============================================================
-        function getFamilyDbUrl() {
-            const safeId = (settings.familyId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        function getActiveFamilyId() {
+            const inputEl = document.getElementById('setting-family-id');
+            const modalEl = document.getElementById('settings-modal');
+            const raw = (modalEl && !modalEl.classList.contains('hidden') && inputEl)
+                ? inputEl.value
+                : (settings.familyId || '');
+            return raw.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        }
+
+        function getFamilyDbUrl(customId) {
+            const safeId = (customId !== undefined ? customId : getActiveFamilyId()).trim().replace(/[^a-zA-Z0-9_-]/g, '');
             if (!safeId) return null;
             return `${FIREBASE_DB_URL}/families/${safeId}.json`;
         }
@@ -613,10 +622,15 @@
         }
 
         async function uploadAllToFirebase(manual = false) {
-            const url = getFamilyDbUrl();
+            const activeId = getActiveFamilyId();
+            const url = getFamilyDbUrl(activeId);
             if (!url) {
                 if (manual) showToast('請先輸入家庭同步代碼');
                 return;
+            }
+            if (manual && activeId !== settings.familyId) {
+                settings.familyId = activeId;
+                saveSettingsToStorage();
             }
             try {
                 const payload = {
@@ -633,7 +647,44 @@
                 if (manual) showToast('✅ 已成功上傳至家庭雲端');
             } catch (e) {
                 updateSyncStatusBadge('error');
-                if (manual) showToast('❌ 上傳失敗，請檢查網路');
+                if (manual) showToast(`❌ 上傳失敗 (${e.message || '請檢查網路'})`);
+            }
+        }
+
+        async function pullFromFirebaseOnce() {
+            const activeId = getActiveFamilyId();
+            const url = getFamilyDbUrl(activeId);
+            if (!url) {
+                showToast('請先輸入家庭同步代碼');
+                return;
+            }
+            if (activeId !== settings.familyId) {
+                settings.familyId = activeId;
+                saveSettingsToStorage();
+            }
+            showToast('⏳ 正在從雲端拉取...');
+            try {
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const remoteItems = Array.isArray(data)
+                    ? data
+                    : (data && Array.isArray(data.items) ? data.items : null);
+
+                if (remoteItems) {
+                    isApplyingRemoteUpdate = true;
+                    items = normalizeItems(remoteItems);
+                    await saveItemsToStorage(true);
+                    renderAll();
+                    startFirebaseFamilySync();
+                    isApplyingRemoteUpdate = false;
+                    showToast(`✅ 已從雲端拉取 ${items.length} 筆資料`);
+                } else {
+                    showToast('ℹ️ 雲端目前沒有此家庭代碼的資料');
+                }
+            } catch (e) {
+                console.error('Firebase pull error:', e);
+                showToast(`❌ 拉取失敗 (${e.message || '請檢查網路'})`);
             }
         }
 
