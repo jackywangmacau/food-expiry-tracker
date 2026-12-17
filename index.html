@@ -323,6 +323,10 @@
                             <input type="file" accept=".json,application/json" onchange="importBackup(event)" class="hidden">
                         </label>
                     </div>
+                    <button type="button" onclick="clearAllPhotosToFreeSpace()" id="btn-clear-all-photos" class="w-full py-2 px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-700 inline-flex items-center justify-center gap-1.5 transition-colors">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>清理旧照片以释放本地空间（保留食品记录）</span>
+                    </button>
                 </div>
 
                 <div class="pt-2 flex gap-2.5">
@@ -648,284 +652,13 @@
         }
 
         function saveSettingsToStorage() {
-            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
-        }
-
-        function saveBarcodeDbToStorage() {
-            localStorage.setItem(STORAGE_KEYS.BARCODE_DB, JSON.stringify(state.barcodeDb));
-        }
-
-        function getDaysRemaining(dateStr) {
-            if (!dateStr) return 0;
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const target = new Date(dateStr + 'T00:00:00');
-            return Math.round((target - today) / (1000 * 60 * 60 * 24));
-        }
-
-        function getItemStatus(item) {
-            const days = getDaysRemaining(item.expiry);
-            if (days < 0) return 'expired';
-            if (days <= state.settings.reminderDays) return 'soon';
-            return 'fresh';
-        }
-
-        function toggleLanguage() {
-            const order = ['zh-CN', 'zh-TW', 'en'];
-            const idx = order.indexOf(state.settings.lang);
-            state.settings.lang = order[(idx + 1) % order.length];
-            saveSettingsToStorage();
-            renderAll();
-        }
-
-        function setStatusFilter(status) {
-            state.filters.status = status;
-            renderAll();
-        }
-
-        function setCategoryFilter(cat) {
-            state.filters.category = cat;
-            renderAll();
-        }
-
-        function handleSearch(val) {
-            state.filters.search = val.trim().toLowerCase();
-            renderItems();
-        }
-
-        function renderAll() {
-            const t = getT();
-            document.documentElement.lang = state.settings.lang;
-            document.getElementById('app-title').textContent = t.appTitle;
-            document.getElementById('app-subtitle').textContent = t.appSubtitle;
-            document.getElementById('btn-lang-toggle').textContent = t.langBtn;
-            document.getElementById('btn-add-text').textContent = t.btnAdd;
-            document.getElementById('stat-label-total').textContent = t.statTotal;
-            document.getElementById('stat-label-fresh').textContent = t.statFresh;
-            document.getElementById('stat-label-soon').textContent = t.statSoon;
-            document.getElementById('stat-label-expired').textContent = t.statExpired;
-            document.getElementById('search-input').placeholder = t.searchPlaceholder;
-            document.getElementById('empty-title').textContent = t.emptyTitle;
-            document.getElementById('empty-desc').textContent = t.emptyDesc;
-
-            document.getElementById('btn-voice-label').textContent = isVoiceListening ? t.btnVoiceStop : t.btnVoice;
-            document.getElementById('btn-scan-label').textContent = t.btnScan;
-            document.getElementById('label-name').textContent = t.labelName;
-            document.getElementById('label-category').textContent = t.labelCategory;
-            document.getElementById('label-quantity').textContent = t.labelQuantity;
-            document.getElementById('label-expiry').textContent = t.labelExpiry;
-            document.getElementById('label-barcode').textContent = t.labelBarcode;
-            document.getElementById('btn-lookup-barcode').textContent = t.btnLookup;
-            document.getElementById('label-photo').textContent = t.labelPhoto;
-            document.getElementById('btn-upload-photo').textContent = t.btnUploadPhoto;
-            document.getElementById('btn-cancel').textContent = t.btnCancel;
-            document.getElementById('btn-save-item').textContent = t.btnSave;
-
-            document.getElementById('settings-title').textContent = t.settingsTitle;
-            document.getElementById('label-reminder-days').textContent = t.labelReminderDays;
-            document.getElementById('label-notify-title').textContent = t.labelNotifyTitle;
-            document.getElementById('desc-notify').textContent = t.descNotify;
-            document.getElementById('label-rollapi-title').textContent = t.labelRollApiTitle;
-            document.getElementById('desc-rollapi').textContent = t.descRollApi;
-            document.getElementById('label-family-sync-title').querySelector('span').textContent = t.labelFamilySyncTitle;
-            document.getElementById('desc-family-sync').textContent = t.descFamilySync;
-            document.getElementById('btn-sync-push').textContent = t.btnSyncPush;
-            document.getElementById('label-backup-title').textContent = t.labelBackupTitle;
-            document.getElementById('btn-export').querySelector('span').textContent = t.btnExport;
-            document.getElementById('btn-import-text').textContent = t.btnImport;
-            document.getElementById('btn-save-settings').textContent = t.btnSaveSettings;
-
-            updateSyncStatusBadge();
-            updateNotificationUI();
-            renderCategoryChips();
-            renderStats();
-            renderItems();
-            lucide.createIcons();
-        }
-
-        function renderCategoryChips() {
-            const t = getT();
-            const cats = [
-                { id: 'all', label: t.catAll },
-                { id: 'dairy', label: t.catDairy },
-                { id: 'produce', label: t.catProduce },
-                { id: 'meat', label: t.catMeat },
-                { id: 'freezer', label: t.catFreezer },
-                { id: 'pantry', label: t.catPantry },
-                { id: 'beverage', label: t.catBeverage },
-                { id: 'other', label: t.catOther }
-            ];
-            const wrap = document.getElementById('category-chips');
-            wrap.innerHTML = cats.map(c => `
-                <button onclick="setCategoryFilter('${c.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors ${state.filters.category === c.id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">
-                    ${c.label}
-                </button>
-            `).join('');
-
-            const select = document.getElementById('item-category');
-            const prevVal = select.value;
-            select.innerHTML = cats.filter(c => c.id !== 'all').map(c => `<option value="${c.id}">${c.label}</option>`).join('');
-            if (prevVal) select.value = prevVal;
-        }
-
-        function renderStats() {
-            let fresh = 0, soon = 0, expired = 0;
-            state.items.forEach(item => {
-                const st = getItemStatus(item);
-                if (st === 'fresh') fresh++;
-                else if (st === 'soon') soon++;
-                else expired++;
-            });
-            document.getElementById('stat-total').textContent = state.items.length;
-            document.getElementById('stat-fresh').textContent = fresh;
-            document.getElementById('stat-soon').textContent = soon;
-            document.getElementById('stat-expired').textContent = expired;
-        }
-
-        function getCategoryLabel(cat) {
-            const t = getT();
-            const map = { dairy: t.catDairy, produce: t.catProduce, meat: t.catMeat, freezer: t.catFreezer, pantry: t.catPantry, beverage: t.catBeverage, other: t.catOther };
-            return map[cat] || t.catOther;
-        }
-
-        function renderItems() {
-            const t = getT();
-            const grid = document.getElementById('items-grid');
-            const empty = document.getElementById('empty-state');
-
-            let filtered = state.items.filter(item => {
-                if (state.filters.status !== 'all' && getItemStatus(item) !== state.filters.status) return false;
-                if (state.filters.category !== 'all' && item.category !== state.filters.category) return false;
-                if (state.filters.search) {
-                    const q = state.filters.search;
-                    const matchName = (item.name || '').toLowerCase().includes(q);
-                    const matchCode = (item.barcode || '').toLowerCase().includes(q);
-                    if (!matchName && !matchCode) return false;
-                }
+            try {
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
                 return true;
-            });
-
-            filtered.sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
-
-            if (filtered.length === 0) {
-                grid.innerHTML = '';
-                empty.classList.remove('hidden');
-                empty.classList.add('flex');
-                return;
-            }
-            empty.classList.add('hidden');
-            empty.classList.remove('flex');
-
-            grid.innerHTML = filtered.map(item => {
-                const days = getDaysRemaining(item.expiry);
-                const status = getItemStatus(item);
-                const badgeClass = status === 'expired'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : (status === 'soon' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
-                const imgSrc = item.photo || item.image || '';
-
-                return `
-                    <article class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex flex-col gap-3 hover:shadow-md transition-shadow">
-                        <div class="flex gap-3 items-start">
-                            ${imgSrc ? `<img src="${imgSrc}" onclick="openLightbox('${imgSrc}')" class="w-16 h-16 rounded-xl object-cover border border-slate-100 shrink-0 cursor-zoom-in">` : `<div class="w-16 h-16 rounded-xl bg-slate-100 text-slate-300 flex items-center justify-center shrink-0"><i data-lucide="package" class="w-6 h-6"></i></div>`}
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-start justify-between gap-2">
-                                    <h3 class="font-bold text-slate-900 truncate">${escapeHtml(item.name)}</h3>
-                                    <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}">${t.daysLeft(days)}</span>
-                                </div>
-                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                                    <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600">${getCategoryLabel(item.category)}</span>
-                                    ${item.quantity ? `<span>· ${escapeHtml(item.quantity)}</span>` : ''}
-                                </div>
-                                <p class="text-[11px] text-slate-400 mt-1.5 font-mono">${item.expiry}${item.barcode ? ` · ${escapeHtml(item.barcode)}` : ''}</p>
-                            </div>
-                        </div>
-                        <div class="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
-                            <button onclick="openEditModal('${item.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">${t.btnEdit}</button>
-                            <button onclick="consumeItem('${item.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors">${t.btnConsume}</button>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-            lucide.createIcons();
-        }
-
-        function escapeHtml(str) {
-            return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-        }
-
-        // 彈窗控制
-        function openAddModal() {
-            const t = getT();
-            document.getElementById('modal-title').textContent = t.modalAddTitle;
-            document.getElementById('item-id').value = '';
-            document.getElementById('item-form').reset();
-            const d = new Date();
-            d.setDate(d.getDate() + 7);
-            document.getElementById('item-expiry').value = d.toISOString().split('T')[0];
-            clearCurrentPhoto();
-            const modal = document.getElementById('item-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function openEditModal(id) {
-            const item = state.items.find(i => i.id === id);
-            if (!item) return;
-            const t = getT();
-            document.getElementById('modal-title').textContent = t.modalEditTitle;
-            document.getElementById('item-id').value = item.id;
-            document.getElementById('item-name').value = item.name || '';
-            document.getElementById('item-category').value = item.category || 'other';
-            document.getElementById('item-quantity').value = item.quantity || '';
-            document.getElementById('item-expiry').value = item.expiry || '';
-            document.getElementById('item-barcode').value = item.barcode || '';
-            const img = item.photo || item.image || '';
-            if (img) {
-                state.currentItemPhoto = img;
-                document.getElementById('photo-preview').src = img;
-                document.getElementById('photo-preview').classList.remove('hidden');
-                document.getElementById('photo-placeholder').classList.add('hidden');
-                document.getElementById('btn-clear-photo').classList.remove('hidden');
-            } else {
-                clearCurrentPhoto();
-            }
-            const modal = document.getElementById('item-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeItemModal() {
-            stopVoiceListening();
-            const modal = document.getElementById('item-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function handleFormSubmit(e) {
-            e.preventDefault();
-            const id = document.getElementById('item-id').value || ('id_' + Date.now());
-            const name = document.getElementById('item-name').value.trim();
-            const category = document.getElementById('item-category').value;
-            const quantity = document.getElementById('item-quantity').value.trim();
-            const expiry = document.getElementById('item-expiry').value;
-            const barcode = document.getElementById('item-barcode').value.trim();
-            const photo = state.currentItemPhoto || '';
-
-            const newItem = { id, name, category, quantity, expiry, barcode, photo, updatedAt: Date.now() };
-            const idx = state.items.findIndex(i => i.id === id);
-            if (idx >= 0) state.items[idx] = newItem;
-            else state.items.push(newItem);
-
-            if (barcode && name) {
-                state.barcodeDb[barcode] = { name, category, quantity };
-                saveBarcodeDbToStorage();
-            }
-
-            if (saveItemsToStorage()) {
-                closeItemModal();
-                renderAll();
-                showToast(getT().toastSaved, 'success');
+            } catch (e) {
+                console.warn('Settings save failed (storage full):', e);
+                showToast(getT().toastStorageFull, 'error');
+                return false;
             }
         }
 
@@ -944,7 +677,7 @@
             reader.onload = (ev) => {
                 const img = new Image();
                 img.onload = () => {
-                    const maxDim = 640;
+                    const maxDim = 480;
                     let w = img.width, h = img.height;
                     if (w > maxDim || h > maxDim) {
                         if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
@@ -954,7 +687,7 @@
                     canvas.width = w;
                     canvas.height = h;
                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.55);
                     state.currentItemPhoto = dataUrl;
                     document.getElementById('photo-preview').src = dataUrl;
                     document.getElementById('photo-preview').classList.remove('hidden');
@@ -1236,6 +969,20 @@
                 }
             };
             reader.readAsText(file);
+        }
+
+        function clearAllPhotosToFreeSpace() {
+            const count = state.items.filter(i => i.photo || i.image).length;
+            if (count === 0) {
+                showToast('当前没有可清理的照片', 'info');
+                return;
+            }
+            state.items = state.items.map(i => ({ ...i, photo: '', image: '' }));
+            if (saveItemsToStorage(false)) {
+                saveSettingsToStorage();
+                renderAll();
+                showToast(`已清理 ${count} 张旧照片，本地空间已释放！`, 'success');
+            }
         }
 
         // Firebase 家庭雲端即時同步
