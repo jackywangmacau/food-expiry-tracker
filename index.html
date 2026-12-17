@@ -61,7 +61,7 @@
             <div class="flex items-center gap-1.5 shrink-0">
                 <!-- 語音快速錄入 -->
                 <button id="voice-quick-btn" onclick="startVoiceInput()" class="relative p-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 transition-colors" title="語音錄入">
-                    <i data-lucide="mic" class="w-4.5 h-4.5"></i>
+                    <i data-lucide="mic" class="w-4 h-4"></i>
                 </button>
                 <!-- 語言切換 -->
                 <button id="lang-btn" onclick="toggleLanguage()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
@@ -69,7 +69,7 @@
                 </button>
                 <!-- 設定按鈕 -->
                 <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors" title="設定">
-                    <i data-lucide="settings" class="w-4.5 h-4.5"></i>
+                    <i data-lucide="settings" class="w-4 h-4"></i>
                 </button>
             </div>
         </div>
@@ -134,7 +134,7 @@
         </section>
 
         <!-- 空狀態提示 -->
-        <div id="empty-state" class="hidden py-14 text-center">
+        <div id="empty-state" class="py-14 text-center">
             <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-3xl">🥫</div>
             <h3 id="empty-title" class="text-base font-semibold text-slate-700">目前沒有食品記錄</h3>
             <p id="empty-desc" class="text-sm text-slate-500 mt-1 mb-4">點擊「新增」、「掃碼」或麥克風按鈕開始記錄吧！</p>
@@ -431,24 +431,44 @@
             }
         };
 
+        function safeRefreshIcons() {
+            try {
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    window.lucide.createIcons();
+                }
+            } catch (e) {}
+        }
+
         // ============================================================
-        // 2. IndexedDB 大容量儲存引擎
+        // 2. IndexedDB 大容量儲存引擎 (附逾時保護與降級機制)
         // ============================================================
         function openIDB() {
             return new Promise((resolve, reject) => {
                 if (!window.indexedDB) {
-                    reject(new Error('Browser does not support IndexedDB'));
+                    reject(new Error('No IndexedDB'));
                     return;
                 }
-                const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-                req.onupgradeneeded = (e) => {
-                    const db = e.target.result;
-                    if (!db.objectStoreNames.contains(IDB_STORE)) {
-                        db.createObjectStore(IDB_STORE);
-                    }
-                };
-                req.onsuccess = (e) => resolve(e.target.result);
-                req.onerror = (e) => reject(e.target.error);
+                const timer = setTimeout(() => reject(new Error('IndexedDB timeout')), 1200);
+                try {
+                    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+                    req.onupgradeneeded = (e) => {
+                        const db = e.target.result;
+                        if (!db.objectStoreNames.contains(IDB_STORE)) {
+                            db.createObjectStore(IDB_STORE);
+                        }
+                    };
+                    req.onsuccess = (e) => {
+                        clearTimeout(timer);
+                        resolve(e.target.result);
+                    };
+                    req.onerror = (e) => {
+                        clearTimeout(timer);
+                        reject(e.target.error);
+                    };
+                } catch (err) {
+                    clearTimeout(timer);
+                    reject(err);
+                }
             });
         }
 
@@ -478,7 +498,9 @@
                     req.onerror = () => reject(req.error);
                 });
             } catch (e) {
-                console.warn('idbSet failed:', e);
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } catch (lsErr) {}
                 return false;
             }
         }
@@ -487,17 +509,13 @@
         // 3. 儲存與自動遷移舊版 localStorage 資料
         // ============================================================
         async function loadFromStorage() {
-            // 讀取設定 (維持在輕量 localStorage)
             try {
                 const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS) || localStorage.getItem(STORAGE_KEYS.OLD_SETTINGS);
                 if (rawSettings) {
                     settings = { ...settings, ...JSON.parse(rawSettings) };
                 }
-            } catch (e) {
-                console.warn('load settings error:', e);
-            }
+            } catch (e) {}
 
-            // 讀取 items (優先 IndexedDB，若無則從 localStorage 自動遷移)
             const idbItems = await idbGet(STORAGE_KEYS.ITEMS);
             if (Array.isArray(idbItems)) {
                 items = normalizeItems(idbItems);
@@ -507,16 +525,12 @@
                     try {
                         items = normalizeItems(JSON.parse(rawItems));
                         await idbSet(STORAGE_KEYS.ITEMS, items);
-                        // 遷移成功後移除 localStorage 肥大照片快取，釋放空間給設定檔
                         localStorage.removeItem(STORAGE_KEYS.ITEMS);
                         localStorage.removeItem(STORAGE_KEYS.OLD_ITEMS);
-                    } catch (e) {
-                        console.warn('migrate items error:', e);
-                    }
+                    } catch (e) {}
                 }
             }
 
-            // 讀取條碼記憶庫
             const idbBarcode = await idbGet(STORAGE_KEYS.BARCODE_DB);
             if (idbBarcode && typeof idbBarcode === 'object') {
                 barcodeDb = idbBarcode;
@@ -618,7 +632,6 @@
                 updateSyncStatusBadge('connected');
                 if (manual) showToast('✅ 已成功上傳至家庭雲端');
             } catch (e) {
-                console.error('Firebase upload error:', e);
                 updateSyncStatusBadge('error');
                 if (manual) showToast('❌ 上傳失敗，請檢查網路');
             }
@@ -701,20 +714,20 @@
 
         function renderAll() {
             const t = UI_TEXT[settings.lang] || UI_TEXT['zh-TW'];
-            document.getElementById('app-title').textContent = t.title;
-            document.getElementById('lang-btn').textContent = t.langBtn;
-            document.getElementById('label-stat-fresh').textContent = t.fresh;
-            document.getElementById('label-stat-expiring').textContent = t.expiring;
-            document.getElementById('label-stat-expired').textContent = t.expired;
-            document.getElementById('label-scan-btn').textContent = t.scan;
-            document.getElementById('label-add-btn').textContent = t.add;
-            document.getElementById('search-input').placeholder = t.search;
-            document.getElementById('empty-title').textContent = t.emptyTitle;
-            document.getElementById('empty-desc').textContent = t.emptyDesc;
+            const el = (id) => document.getElementById(id);
+            if (el('app-title')) el('app-title').textContent = t.title;
+            if (el('lang-btn')) el('lang-btn').textContent = t.langBtn;
+            if (el('label-stat-fresh')) el('label-stat-fresh').textContent = t.fresh;
+            if (el('label-stat-expiring')) el('label-stat-expiring').textContent = t.expiring;
+            if (el('label-stat-expired')) el('label-stat-expired').textContent = t.expired;
+            if (el('label-scan-btn')) el('label-scan-btn').textContent = t.scan;
+            if (el('label-add-btn')) el('label-add-btn').textContent = t.add;
+            if (el('search-input')) el('search-input').placeholder = t.search;
+            if (el('empty-title')) el('empty-title').textContent = t.emptyTitle;
+            if (el('empty-desc')) el('empty-desc').textContent = t.emptyDesc;
 
             updateSyncStatusBadge(settings.familyId ? 'connected' : 'local');
 
-            // 統計數量
             let freshCount = 0, expiringCount = 0, expiredCount = 0;
             items.forEach(item => {
                 const days = getDaysUntilExpiry(item.expiry);
@@ -722,21 +735,21 @@
                 else if (days <= settings.remindDays) expiringCount++;
                 else freshCount++;
             });
-            document.getElementById('stat-fresh').textContent = freshCount;
-            document.getElementById('stat-expiring').textContent = expiringCount;
-            document.getElementById('stat-expired').textContent = expiredCount;
+            if (el('stat-fresh')) el('stat-fresh').textContent = freshCount;
+            if (el('stat-expiring')) el('stat-expiring').textContent = expiringCount;
+            if (el('stat-expired')) el('stat-expired').textContent = expiredCount;
 
-            // 分類標籤
-            const tabsEl = document.getElementById('category-tabs');
-            tabsEl.innerHTML = Object.keys(CATEGORY_LABELS).map(key => {
-                const cat = CATEGORY_LABELS[key];
-                const active = currentCategoryFilter === key;
-                return `<button onclick="setCategoryFilter('${key}')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${active ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
-                    ${cat.icon} ${cat[settings.lang] || cat['zh-TW']}
-                </button>`;
-            }).join('');
+            const tabsEl = el('category-tabs');
+            if (tabsEl) {
+                tabsEl.innerHTML = Object.keys(CATEGORY_LABELS).map(key => {
+                    const cat = CATEGORY_LABELS[key];
+                    const active = currentCategoryFilter === key;
+                    return `<button onclick="setCategoryFilter('${key}')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${active ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+                        ${cat.icon} ${cat[settings.lang] || cat['zh-TW']}
+                    </button>`;
+                }).join('');
+            }
 
-            // 篩選與排序
             const q = currentSearchQuery.trim().toLowerCase();
             const filtered = items
                 .filter(item => {
@@ -752,55 +765,57 @@
                 })
                 .sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
 
-            const container = document.getElementById('items-container');
-            const emptyState = document.getElementById('empty-state');
+            const container = el('items-container');
+            const emptyState = el('empty-state');
 
-            if (filtered.length === 0) {
-                container.innerHTML = '';
-                emptyState.classList.remove('hidden');
-            } else {
-                emptyState.classList.add('hidden');
-                container.innerHTML = filtered.map(item => {
-                    const days = getDaysUntilExpiry(item.expiry);
-                    let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                    let badgeText = t.daysLeft.replace('{n}', days);
-                    if (days < 0) {
-                        badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
-                        badgeText = t.overdue.replace('{n}', Math.abs(days));
-                    } else if (days === 0) {
-                        badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
-                        badgeText = t.today;
-                    } else if (days <= settings.remindDays) {
-                        badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
-                    }
+            if (container && emptyState) {
+                if (filtered.length === 0) {
+                    container.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                } else {
+                    emptyState.classList.add('hidden');
+                    container.innerHTML = filtered.map(item => {
+                        const days = getDaysUntilExpiry(item.expiry);
+                        let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                        let badgeText = t.daysLeft.replace('{n}', days);
+                        if (days < 0) {
+                            badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+                            badgeText = t.overdue.replace('{n}', Math.abs(days));
+                        } else if (days === 0) {
+                            badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                            badgeText = t.today;
+                        } else if (days <= settings.remindDays) {
+                            badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                        }
 
-                    const catInfo = CATEGORY_LABELS[item.category] || CATEGORY_LABELS.fridge;
-                    const photoHtml = item.photo
-                        ? `<img src="${item.photo}" onclick="openLightbox('${item.photo}')" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 cursor-pointer">`
-                        : `<div class="w-16 h-16 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${catInfo.icon}</div>`;
+                        const catInfo = CATEGORY_LABELS[item.category] || CATEGORY_LABELS.fridge;
+                        const photoHtml = item.photo
+                            ? `<img src="${item.photo}" onclick="openLightbox('${item.photo}')" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 cursor-pointer">`
+                            : `<div class="w-16 h-16 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${catInfo.icon}</div>`;
 
-                    return `<div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5 hover:border-slate-300 transition-colors">
-                        ${photoHtml}
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-start justify-between gap-2">
-                                <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(item.name)}</h3>
-                                <span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold whitespace-nowrap shrink-0 ${badgeClass}">${badgeText}</span>
+                        return `<div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5 hover:border-slate-300 transition-colors">
+                            ${photoHtml}
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(item.name)}</h3>
+                                    <span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold whitespace-nowrap shrink-0 ${badgeClass}">${badgeText}</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-xs text-slate-500">
+                                    <span>📅 ${escapeHtml(item.expiry)}</span>
+                                    ${item.quantity ? `<span>📦 ${escapeHtml(item.quantity)}</span>` : ''}
+                                    <span>${catInfo.icon} ${catInfo[settings.lang] || catInfo['zh-TW']}</span>
+                                </div>
+                                ${item.notes ? `<p class="text-xs text-slate-400 mt-1 truncate">${escapeHtml(item.notes)}</p>` : ''}
+                                <div class="flex items-center gap-2 mt-2.5">
+                                    <button onclick="consumeItem('${item.id}')" class="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors">✓ ${t.consumed}</button>
+                                    <button onclick="openEditModal('${item.id}')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">${t.edit}</button>
+                                </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-xs text-slate-500">
-                                <span>📅 ${escapeHtml(item.expiry)}</span>
-                                ${item.quantity ? `<span>📦 ${escapeHtml(item.quantity)}</span>` : ''}
-                                <span>${catInfo.icon} ${catInfo[settings.lang] || catInfo['zh-TW']}</span>
-                            </div>
-                            ${item.notes ? `<p class="text-xs text-slate-400 mt-1 truncate">${escapeHtml(item.notes)}</p>` : ''}
-                            <div class="flex items-center gap-2 mt-2.5">
-                                <button onclick="consumeItem('${item.id}')" class="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors">✓ ${t.consumed}</button>
-                                <button onclick="openEditModal('${item.id}')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">${t.edit}</button>
-                            </div>
-                        </div>
-                    </div>`;
-                }).join('');
+                        </div>`;
+                    }).join('');
+                }
             }
-            if (window.lucide) lucide.createIcons();
+            safeRefreshIcons();
         }
 
         function toggleLanguage() {
@@ -841,6 +856,7 @@
             currentFormPhoto = prefill.photo || '';
             updateFormPhotoPreview();
             document.getElementById('item-modal').classList.remove('hidden');
+            safeRefreshIcons();
         }
 
         function openEditModal(id) {
@@ -857,6 +873,7 @@
             currentFormPhoto = item.photo || '';
             updateFormPhotoPreview();
             document.getElementById('item-modal').classList.remove('hidden');
+            safeRefreshIcons();
         }
 
         function closeItemModal() {
@@ -936,7 +953,7 @@
             } else {
                 box.innerHTML = `<i data-lucide="camera" class="w-6 h-6 text-slate-400"></i>`;
                 btn.classList.add('hidden');
-                if (window.lucide) lucide.createIcons();
+                safeRefreshIcons();
             }
         }
 
@@ -1094,6 +1111,7 @@
             document.getElementById('setting-roll-app-id').value = settings.rollAppId || '';
             document.getElementById('setting-roll-app-secret').value = settings.rollAppSecret || '';
             document.getElementById('settings-modal').classList.remove('hidden');
+            safeRefreshIcons();
         }
 
         function closeSettingsModal() {
@@ -1160,6 +1178,7 @@
 
         function showToast(msg) {
             const el = document.getElementById('toast');
+            if (!el) return;
             el.textContent = msg;
             el.classList.remove('hidden');
             clearTimeout(window._toastTimer);
@@ -1231,15 +1250,14 @@
                 manifestLink.rel = 'manifest';
                 manifestLink.href = manifestUrl;
                 document.head.appendChild(manifestLink);
-            } catch (e) {
-                console.warn('PWA init warning:', e);
-            }
+            } catch (e) {}
         }
 
         // ============================================================
-        // 12. 啟動應用
+        // 12. 啟動應用 (先渲染主頁骨架，再非同步載入資料避免卡住)
         // ============================================================
         window.addEventListener('DOMContentLoaded', async () => {
+            renderAll();
             initPWA();
             await loadFromStorage();
             renderAll();
