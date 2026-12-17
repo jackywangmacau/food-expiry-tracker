@@ -662,6 +662,301 @@
             }
         }
 
+        function saveBarcodeDbToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.BARCODE_DB, JSON.stringify(state.barcodeDb));
+                return true;
+            } catch (e) {
+                console.warn('Barcode DB save failed:', e);
+                return false;
+            }
+        }
+
+        function getDaysUntilExpiry(expiryStr) {
+            if (!expiryStr) return 9999;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const parts = expiryStr.split('-');
+            if (parts.length !== 3) return 9999;
+            const exp = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+            exp.setHours(0, 0, 0, 0);
+            return Math.round((exp - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, s => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[s]);
+        }
+
+        function getCategoryLabel(cat) {
+            const t = getT();
+            const map = {
+                all: t.catAll,
+                dairy: t.catDairy,
+                produce: t.catProduce,
+                meat: t.catMeat,
+                freezer: t.catFreezer,
+                pantry: t.catPantry,
+                beverage: t.catBeverage,
+                other: t.catOther
+            };
+            return map[cat] || t.catOther;
+        }
+
+        function toggleLanguage() {
+            const order = ['zh-CN', 'zh-TW', 'en'];
+            const idx = order.indexOf(state.settings.lang);
+            state.settings.lang = order[(idx + 1) % order.length];
+            saveSettingsToStorage();
+            renderAll();
+        }
+
+        function handleSearch(val) {
+            state.filters.search = (val || '').trim().toLowerCase();
+            renderItems();
+        }
+
+        function setStatusFilter(status) {
+            state.filters.status = status;
+            renderAll();
+        }
+
+        function setCategoryFilter(category) {
+            state.filters.category = category;
+            renderAll();
+        }
+
+        function openAddModal() {
+            const t = getT();
+            document.getElementById('modal-title').textContent = t.modalAddTitle;
+            document.getElementById('item-id').value = '';
+            document.getElementById('item-form').reset();
+            const d = new Date();
+            d.setDate(d.getDate() + 7);
+            document.getElementById('item-expiry').value = d.toISOString().split('T')[0];
+            clearCurrentPhoto();
+            const modal = document.getElementById('item-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function openEditModal(id) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            const t = getT();
+            document.getElementById('modal-title').textContent = t.modalEditTitle;
+            document.getElementById('item-id').value = item.id;
+            document.getElementById('item-name').value = item.name || '';
+            document.getElementById('item-category').value = item.category || 'other';
+            document.getElementById('item-quantity').value = item.quantity || '';
+            document.getElementById('item-expiry').value = item.expiry || '';
+            document.getElementById('item-barcode').value = item.barcode || '';
+            if (item.photo) {
+                state.currentItemPhoto = item.photo;
+                document.getElementById('photo-preview').src = item.photo;
+                document.getElementById('photo-preview').classList.remove('hidden');
+                document.getElementById('photo-placeholder').classList.add('hidden');
+                document.getElementById('btn-clear-photo').classList.remove('hidden');
+            } else {
+                clearCurrentPhoto();
+            }
+            const modal = document.getElementById('item-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeItemModal() {
+            stopVoiceListening();
+            const modal = document.getElementById('item-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('item-id').value;
+            const name = document.getElementById('item-name').value.trim();
+            const category = document.getElementById('item-category').value;
+            const quantity = document.getElementById('item-quantity').value.trim();
+            const expiry = document.getElementById('item-expiry').value;
+            const barcode = document.getElementById('item-barcode').value.trim();
+            const photo = state.currentItemPhoto || '';
+
+            if (!name || !expiry) return;
+
+            if (barcode) {
+                state.barcodeDb[barcode] = { name, category, quantity };
+                saveBarcodeDbToStorage();
+            }
+
+            if (id) {
+                state.items = state.items.map(i => i.id === id ? { ...i, name, category, quantity, expiry, barcode, photo } : i);
+            } else {
+                const newId = 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                state.items.push({ id: newId, name, category, quantity, expiry, barcode, photo });
+            }
+
+            saveItemsToStorage();
+            closeItemModal();
+            renderAll();
+            showToast(getT().toastSaved, 'success');
+        }
+
+        function applyTranslations() {
+            const t = getT();
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            setText('btn-lang-toggle', t.langBtn);
+            setText('app-title', t.appTitle);
+            setText('app-subtitle', t.appSubtitle);
+            setText('btn-add-text', t.btnAdd);
+            setText('stat-label-total', t.statTotal);
+            setText('stat-label-fresh', t.statFresh);
+            setText('stat-label-soon', t.statSoon);
+            setText('stat-label-expired', t.statExpired);
+            const searchEl = document.getElementById('search-input');
+            if (searchEl) searchEl.placeholder = t.searchPlaceholder;
+            setText('empty-title', t.emptyTitle);
+            setText('empty-desc', t.emptyDesc);
+            setText('btn-voice-label', isVoiceListening ? t.btnVoiceStop : t.btnVoice);
+            setText('btn-scan-label', t.btnScan);
+            setText('label-name', t.labelName);
+            setText('label-category', t.labelCategory);
+            setText('label-quantity', t.labelQuantity);
+            setText('label-expiry', t.labelExpiry);
+            setText('label-barcode', t.labelBarcode);
+            setText('btn-lookup-barcode', t.btnLookup);
+            setText('label-photo', t.labelPhoto);
+            setText('btn-upload-photo', t.btnUploadPhoto);
+            setText('btn-cancel', t.btnCancel);
+            setText('btn-save-item', t.btnSave);
+            setText('settings-title', t.settingsTitle);
+            setText('label-reminder-days', t.labelReminderDays);
+            setText('label-notify-title', t.labelNotifyTitle);
+            setText('desc-notify', t.descNotify);
+            setText('label-rollapi-title', t.labelRollApiTitle);
+            setText('desc-rollapi', t.descRollApi);
+            setText('desc-family-sync', t.descFamilySync);
+            setText('btn-sync-push', t.btnSyncPush);
+            setText('label-backup-title', t.labelBackupTitle);
+            setText('btn-import-text', t.btnImport);
+            setText('btn-save-settings', t.btnSaveSettings);
+            updateSyncStatusBadge();
+            updateNotificationUI();
+        }
+
+        function renderStatsAndChips() {
+            const reminderDays = parseInt(state.settings.reminderDays, 10) || 3;
+            let fresh = 0, soon = 0, expired = 0;
+            state.items.forEach(item => {
+                const days = getDaysUntilExpiry(item.expiry);
+                if (days < 0) expired++;
+                else if (days <= reminderDays) soon++;
+                else fresh++;
+            });
+
+            document.getElementById('stat-total').textContent = state.items.length;
+            document.getElementById('stat-fresh').textContent = fresh;
+            document.getElementById('stat-soon').textContent = soon;
+            document.getElementById('stat-expired').textContent = expired;
+
+            const cats = ['all', 'dairy', 'produce', 'meat', 'freezer', 'pantry', 'beverage', 'other'];
+            const chipsEl = document.getElementById('category-chips');
+            chipsEl.innerHTML = cats.map(c => {
+                const active = state.filters.category === c;
+                const cls = active
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                return `<button type="button" onclick="setCategoryFilter('${c}')" class="px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors ${cls}">${escapeHtml(getCategoryLabel(c))}</button>`;
+            }).join('');
+        }
+
+        function renderItems() {
+            const t = getT();
+            const reminderDays = parseInt(state.settings.reminderDays, 10) || 3;
+            const grid = document.getElementById('items-grid');
+            const emptyState = document.getElementById('empty-state');
+
+            const filtered = state.items
+                .map(item => ({ ...item, _days: getDaysUntilExpiry(item.expiry) }))
+                .filter(item => {
+                    if (state.filters.category !== 'all' && item.category !== state.filters.category) return false;
+                    if (state.filters.status === 'expired' && item._days >= 0) return false;
+                    if (state.filters.status === 'soon' && (item._days < 0 || item._days > reminderDays)) return false;
+                    if (state.filters.status === 'fresh' && item._days <= reminderDays) return false;
+                    if (state.filters.search) {
+                        const hay = `${item.name || ''} ${item.barcode || ''} ${item.quantity || ''}`.toLowerCase();
+                        if (!hay.includes(state.filters.search)) return false;
+                    }
+                    return true;
+                })
+                .sort((a, b) => a._days - b._days);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            grid.innerHTML = filtered.map(item => {
+                const isExpired = item._days < 0;
+                const isSoon = !isExpired && item._days <= reminderDays;
+                const badgeCls = isExpired
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : (isSoon ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+                const borderCls = isExpired
+                    ? 'border-rose-200'
+                    : (isSoon ? 'border-amber-200' : 'border-slate-200/80');
+                const safePhoto = item.photo ? escapeHtml(item.photo) : '';
+                const photoHtml = safePhoto
+                    ? `<img src="${safePhoto}" onclick="openLightbox(this.src)" class="w-16 h-16 rounded-2xl object-cover shrink-0 cursor-zoom-in border border-slate-100" alt="${escapeHtml(item.name)}">`
+                    : `<div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><i data-lucide="utensils" class="w-6 h-6"></i></div>`;
+
+                return `
+                    <article class="bg-white rounded-2xl p-4 border ${borderCls} shadow-sm flex flex-col gap-3">
+                        <div class="flex items-start gap-3">
+                            ${photoHtml}
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</h3>
+                                    <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeCls}">${escapeHtml(t.daysLeft(item._days))}</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
+                                    <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 font-medium">${escapeHtml(getCategoryLabel(item.category))}</span>
+                                    ${item.quantity ? `<span>${escapeHtml(item.quantity)}</span>` : ''}
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-1 font-mono">${escapeHtml(item.expiry || '')}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                            <button type="button" onclick="openEditModal('${escapeHtml(item.id)}')" class="flex-1 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors">${escapeHtml(t.btnEdit)}</button>
+                            <button type="button" onclick="consumeItem('${escapeHtml(item.id)}')" class="flex-1 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors">${escapeHtml(t.btnConsume)}</button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderAll() {
+            applyTranslations();
+            renderStatsAndChips();
+            renderItems();
+            if (window.lucide) lucide.createIcons();
+        }
+
         function consumeItem(id) {
             state.items = state.items.filter(i => i.id !== id);
             saveItemsToStorage();
