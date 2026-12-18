@@ -370,62 +370,55 @@
 
     <script>
         // ============================================================
-        // 6. 新增 / 編輯 / 消耗 CRUD 與自動分類
+        // 1. 全域設定與常數 (Firebase、IndexedDB、三語與 v1.9 分類)
         // ============================================================
-        function autoDetectCategory(text) {
-            if (!text) return 'other';
-            if (/冷凍|冷冻|冰櫃|冰柜|水餃|水饺|雪糕|冰淇淋|冰棒|冷凍肉|frozen/i.test(text)) {
-                return 'freezer';
-            }
-            if (/奶|乳|優格|酸奶|養樂多|起司|芝士|黃油|奶油|milk|yogurt|cheese/i.test(text)) {
-                return 'dairy';
-            }
-            if (/飲料|饮料|果汁|茶|咖啡|可樂|可乐|汽水|豆漿|豆浆|醬油|酱油|油|鹽|盐|糖|調味料|调味料|juice|drink|sauce/i.test(text)) {
-                return 'beverage';
-            }
-            if (/菜|果|蘋果|苹果|香蕉|草莓|橘子|橙|葡萄|番茄|西紅柿|黃瓜|黄瓜|生菜|菠菜|青菜|fruit|veg/i.test(text)) {
-                return 'produce';
-            }
-            if (/肉|雞|鸡|牛|豬|猪|魚|鱼|蝦|虾|蟹|貝|贝|海鮮|海鲜|火腿|香腸|香肠|meat|chicken|beef|pork|fish|shrimp/i.test(text)) {
-                return 'meat';
-            }
-            if (/餅乾|饼干|零食|薯片|巧克力|糖果|堅果|坚果|麵包|面包|蛋糕|常溫|常温|米|麵|面|泡麵|泡面|罐頭|罐头|乾貨|干货|snack|cookie|chip|candy|pantry/i.test(text)) {
-                return 'pantry';
-            }
-            return 'other';
-        }
+        const FIREBASE_DB_URL = 'https://studio-6524451917-8696a-default-rtdb.asia-southeast1.firebasedatabase.app';
+        const STORAGE_KEYS = {
+            SETTINGS: 'food_expiry_settings_v1',
+            OLD_SETTINGS: 'food_tracker_settings_v1',
+            ITEMS: 'food_expiry_items_v1',
+            OLD_ITEMS: 'food_tracker_items_v1',
+            BARCODE_DB: 'food_expiry_barcode_db_v1',
+            OLD_BARCODE_DB: 'food_tracker_barcode_db_v1'
+        };
 
-        function handleItemNameAutoCategory(nameVal) {
-            // 僅在「新增模式」下輸入名稱時即時自動切換分類，避免覆蓋編輯時的手動分類
-            if (document.getElementById('item-id').value) return;
-            const detected = autoDetectCategory(nameVal);
-            if (detected !== 'other') {
-                document.getElementById('item-category').value = detected;
-            }
-        }
+        const IDB_NAME = 'FoodExpiryTrackerDB';
+        const IDB_VERSION = 2;
+        const IDB_STORE = 'kvStore';
 
-        async function autoCategorizeAllExistingItems() {
-            let changedCount = 0;
-            items = items.map(item => {
-                const detected = autoDetectCategory(item.name);
-                if (detected !== item.category) {
-                    changedCount++;
-                    return { ...item, category: detected };
-                }
-                return item;
-            });
-            await saveItemsToStorage();
-            renderAll();
-            showToast(changedCount > 0 ? `✨ 已自動重新分類 ${changedCount} 筆食品` : 'ℹ️ 所有食品分類皆已是最合適的類別');
-        }
+        let items = [];
+        let barcodeDb = {};
+        let settings = { lang: 'zh-TW', remindDays: 3, familyId: '', rollAppId: '', rollAppSecret: '' };
+        let currentStatusFilter = 'all';
+        let currentCategoryFilter = 'all';
+        let currentSearchQuery = '';
+        let currentFormPhoto = '';
+        let html5QrCode = null;
+        let scannerTargetForm = false;
+        let firebaseEventSource = null;
+        let isApplyingRemoteUpdate = false;
+        let voiceRecognition = null;
 
-        function openAddModal(prefill = {}) {
-            document.getElementById('modal-title').textContent = '新增食品';
-            document.getElementById('item-id').value = '';
-            document.getElementById('item-name').value = prefill.name || '';
-            document.getElementById('item-quantity').value = prefill.quantity || '';
-            document.getElementById('item-barcode').value = prefill.barcode || '';
-            document.getElementById('item-category').value = prefill.category || autoDetectCategory(prefill.name || '');
+        const CATEGORY_LABELS = {
+            all: { 'zh-TW': '全部', 'zh-CN': '全部', 'en': 'All', icon: '📦' },
+            dairy: { 'zh-TW': '乳製品', 'zh-CN': '乳制品', 'en': 'Dairy', icon: '🥛' },
+            produce: { 'zh-TW': '蔬果生鮮', 'zh-CN': '蔬果生鲜', 'en': 'Produce', icon: '🥬' },
+            meat: { 'zh-TW': '肉類海鮮', 'zh-CN': '肉类海鲜', 'en': 'Meat & Seafood', icon: '🥩' },
+            freezer: { 'zh-TW': '冷凍食品', 'zh-CN': '冷冻食品', 'en': 'Freezer', icon: '❄️' },
+            pantry: { 'zh-TW': '零食乾貨', 'zh-CN': '零食干货', 'en': 'Pantry', icon: '🍪' },
+            beverage: { 'zh-TW': '飲品調味', 'zh-CN': '饮品调味', 'en': 'Beverages', icon: '🥤' },
+            other: { 'zh-TW': '其他', 'zh-CN': '其他', 'en': 'Other', icon: '📦' }
+        };
+
+        const UI_TEXT = {
+            'zh-TW': {
+                title: '食品保質期管家', langBtn: '繁體',
+                total: '全部食品', fresh: '新鮮正常', expiring: '即將到期', expired: '已經過期',
+                scan: '掃碼', add: '新增', search: '搜尋食品名稱、條碼或備註...',
+                emptyTitle: '目前沒有食品記錄', emptyDesc: '點擊「新增」、「掃碼」或麥克風按鈕開始記錄吧！',
+                consumed: '已消耗', edit: '編輯', daysLeft: '剩 {n} 天', today: '今天到期', overdue: '過期 {n} 天',
+                localMode: '單機模式', syncing: '連線同步中...', synced: '家庭同步中'
+            },
             'zh-CN': {
                 title: '食品保质期管家', langBtn: '简体',
                 total: '全部食品', fresh: '新鲜正常', expiring: '即将到期', expired: '已经过期',
@@ -453,14 +446,11 @@
         }
 
         // ============================================================
-        // 2. IndexedDB 大容量儲存引擎 (含自動升級修復與逾時保護)
+        // 2. IndexedDB 大容量儲存引擎 (含自動修復與逾時保護)
         // ============================================================
         function openIDB(forceVersion = null) {
             return new Promise((resolve, reject) => {
-                if (!window.indexedDB) {
-                    reject(new Error('No IndexedDB'));
-                    return;
-                }
+                if (!window.indexedDB) { reject(new Error('No IndexedDB')); return; }
                 const versionToOpen = forceVersion || IDB_VERSION;
                 const timer = setTimeout(() => reject(new Error('IndexedDB timeout')), 1500);
                 try {
@@ -471,18 +461,9 @@
                             db.createObjectStore(IDB_STORE);
                         }
                     };
-                    req.onsuccess = (e) => {
-                        clearTimeout(timer);
-                        resolve(e.target.result);
-                    };
-                    req.onerror = (e) => {
-                        clearTimeout(timer);
-                        reject(e.target.error);
-                    };
-                } catch (err) {
-                    clearTimeout(timer);
-                    reject(err);
-                }
+                    req.onsuccess = (e) => { clearTimeout(timer); resolve(e.target.result); };
+                    req.onerror = (e) => { clearTimeout(timer); reject(e.target.error); };
+                } catch (err) { clearTimeout(timer); reject(err); }
             });
         }
 
@@ -491,8 +472,7 @@
                 const db = await openIDB();
                 return new Promise((resolve, reject) => {
                     const tx = db.transaction(IDB_STORE, 'readonly');
-                    const store = tx.objectStore(IDB_STORE);
-                    const req = store.get(key);
+                    const req = tx.objectStore(IDB_STORE).get(key);
                     req.onsuccess = () => resolve(req.result);
                     req.onerror = () => reject(req.error);
                 });
@@ -517,8 +497,7 @@
                 const db = await openIDB();
                 return new Promise((resolve, reject) => {
                     const tx = db.transaction(IDB_STORE, 'readwrite');
-                    const store = tx.objectStore(IDB_STORE);
-                    const req = store.put(value, key);
+                    const req = tx.objectStore(IDB_STORE).put(value, key);
                     req.onsuccess = () => resolve(true);
                     req.onerror = () => reject(req.error);
                 });
@@ -534,22 +513,32 @@
                         });
                     } catch (err2) {}
                 }
-                try {
-                    localStorage.setItem(key, JSON.stringify(value));
-                } catch (lsErr) {}
+                try { localStorage.setItem(key, JSON.stringify(value)); } catch (lsErr) {}
                 return false;
             }
         }
 
         // ============================================================
-        // 3. 儲存與自動遷移舊版 localStorage 資料
+        // 3. 資料讀取、正規化與儲存 (自動遷移舊版 localStorage)
         // ============================================================
+        function normalizeItems(list) {
+            if (!Array.isArray(list)) return [];
+            return list.map(item => ({
+                id: item.id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+                name: item.name || '未命名食品',
+                quantity: item.quantity || '',
+                category: CATEGORY_LABELS[item.category] ? item.category : autoDetectCategory(item.name || ''),
+                expiry: item.expiry || item.expiryDate || item.date || new Date().toISOString().split('T')[0],
+                barcode: item.barcode || '',
+                photo: item.photo || item.image || '',
+                notes: item.notes || ''
+            }));
+        }
+
         async function loadFromStorage() {
             try {
                 const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS) || localStorage.getItem(STORAGE_KEYS.OLD_SETTINGS);
-                if (rawSettings) {
-                    settings = { ...settings, ...JSON.parse(rawSettings) };
-                }
+                if (rawSettings) settings = { ...settings, ...JSON.parse(rawSettings) };
             } catch (e) {}
 
             const idbItems = await idbGet(STORAGE_KEYS.ITEMS);
@@ -583,27 +572,6 @@
             }
         }
 
-        function normalizeItems(list) {
-            if (!Array.isArray(list)) return [];
-            const validCategories = ['dairy', 'produce', 'meat', 'freezer', 'pantry', 'beverage', 'other'];
-            return list.map(item => {
-                let cat = item.category || 'other';
-                if (cat === 'fridge') cat = 'other';
-                else if (cat === 'snack') cat = 'pantry';
-                else if (!validCategories.includes(cat)) cat = 'other';
-                return {
-                    id: item.id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
-                    name: item.name || '未命名食品',
-                    quantity: item.quantity || '',
-                    category: cat,
-                    expiry: item.expiry || item.expiryDate || new Date().toISOString().split('T')[0],
-                    barcode: item.barcode || '',
-                    photo: item.photo || item.image || '',
-                    notes: item.notes || ''
-                };
-            });
-        }
-
         async function saveItemsToStorage(skipCloudSync = false) {
             await idbSet(STORAGE_KEYS.ITEMS, items);
             if (!skipCloudSync && !isApplyingRemoteUpdate && settings.familyId) {
@@ -626,7 +594,7 @@
         }
 
         // ============================================================
-        // 4. Firebase Realtime Database 家庭雲端即時同步
+        // 4. Firebase 家庭雲端即時同步
         // ============================================================
         function getActiveFamilyId() {
             const inputEl = document.getElementById('setting-family-id');
@@ -648,7 +616,6 @@
             const txt = document.getElementById('sync-status-text');
             const t = UI_TEXT[settings.lang] || UI_TEXT['zh-TW'];
             if (!dot || !txt) return;
-
             if (!settings.familyId) {
                 dot.className = 'w-2 h-2 rounded-full bg-slate-300';
                 txt.textContent = t.localMode;
@@ -667,23 +634,16 @@
         async function uploadAllToFirebase(manual = false) {
             const activeId = getActiveFamilyId();
             const url = getFamilyDbUrl(activeId);
-            if (!url) {
-                if (manual) showToast('請先輸入家庭同步代碼');
-                return;
-            }
+            if (!url) { if (manual) showToast('請先輸入家庭同步代碼'); return; }
             if (manual && activeId !== settings.familyId) {
                 settings.familyId = activeId;
                 saveSettingsToStorage();
             }
             try {
-                const payload = {
-                    items: items,
-                    updatedAt: Date.now()
-                };
                 const res = await fetch(url, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({ items: items, updatedAt: Date.now() })
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 updateSyncStatusBadge('connected');
@@ -697,10 +657,7 @@
         async function pullFromFirebaseOnce() {
             const activeId = getActiveFamilyId();
             const url = getFamilyDbUrl(activeId);
-            if (!url) {
-                showToast('請先輸入家庭同步代碼');
-                return;
-            }
+            if (!url) { showToast('請先輸入家庭同步代碼'); return; }
             if (activeId !== settings.familyId) {
                 settings.familyId = activeId;
                 saveSettingsToStorage();
@@ -726,21 +683,14 @@
                     showToast('ℹ️ 雲端目前沒有此家庭代碼的資料');
                 }
             } catch (e) {
-                console.error('Firebase pull error:', e);
                 showToast(`❌ 拉取失敗 (${e.message || '請檢查網路'})`);
             }
         }
 
         function startFirebaseFamilySync() {
-            if (firebaseEventSource) {
-                firebaseEventSource.close();
-                firebaseEventSource = null;
-            }
+            if (firebaseEventSource) { firebaseEventSource.close(); firebaseEventSource = null; }
             const url = getFamilyDbUrl();
-            if (!url) {
-                updateSyncStatusBadge('local');
-                return;
-            }
+            if (!url) { updateSyncStatusBadge('local'); return; }
             updateSyncStatusBadge('syncing');
             try {
                 firebaseEventSource = new EventSource(url);
@@ -758,27 +708,21 @@
                     } catch (err) {}
                 });
                 firebaseEventSource.onerror = () => updateSyncStatusBadge('error');
-            } catch (e) {
-                updateSyncStatusBadge('error');
-            }
+            } catch (e) { updateSyncStatusBadge('error'); }
         }
 
         // ============================================================
-        // 5. 核心 UI 渲染與篩選
+        // 5. 介面渲染、統計與篩選 (v1.9 寬版卡片網格)
         // ============================================================
         function getDaysUntilExpiry(expiryStr) {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
+            if (!expiryStr) return 9999;
+            const today = new Date(); today.setHours(0, 0, 0, 0);
             const target = new Date(expiryStr + 'T00:00:00');
             return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
         }
 
         function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
         function renderAll() {
@@ -822,24 +766,18 @@
             }
 
             const q = currentSearchQuery.trim().toLowerCase();
-            const filtered = items
-                .filter(item => {
-                    const days = getDaysUntilExpiry(item.expiry);
-                    if (currentStatusFilter === 'fresh' && days <= settings.remindDays) return false;
-                    if (currentStatusFilter === 'expired' && days >= 0) return false;
-                    if (currentStatusFilter === 'expiring' && (days < 0 || days > settings.remindDays)) return false;
-                    if (currentCategoryFilter !== 'all' && item.category !== currentCategoryFilter) return false;
-                    if (q) {
-                        const hay = `${item.name} ${item.barcode} ${item.notes} ${item.quantity}`.toLowerCase();
-                        if (!hay.includes(q)) return false;
-                    }
-                    return true;
-                })
-                .sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+            const filtered = items.filter(item => {
+                const days = getDaysUntilExpiry(item.expiry);
+                if (currentStatusFilter === 'fresh' && days <= settings.remindDays) return false;
+                if (currentStatusFilter === 'expired' && days >= 0) return false;
+                if (currentStatusFilter === 'expiring' && (days < 0 || days > settings.remindDays)) return false;
+                if (currentCategoryFilter !== 'all' && item.category !== currentCategoryFilter) return false;
+                if (q && !`${item.name} ${item.barcode} ${item.notes} ${item.quantity}`.toLowerCase().includes(q)) return false;
+                return true;
+            }).sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
 
             const container = el('items-container');
             const emptyState = el('empty-state');
-
             if (container && emptyState) {
                 if (filtered.length === 0) {
                     container.innerHTML = '';
@@ -850,26 +788,29 @@
                         const days = getDaysUntilExpiry(item.expiry);
                         let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
                         let badgeText = t.daysLeft.replace('{n}', days);
+                        let borderClass = 'border-slate-200/80';
                         if (days < 0) {
                             badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+                            borderClass = 'border-rose-200';
                             badgeText = t.overdue.replace('{n}', Math.abs(days));
                         } else if (days === 0) {
                             badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                            borderClass = 'border-amber-200';
                             badgeText = t.today;
                         } else if (days <= settings.remindDays) {
                             badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                            borderClass = 'border-amber-200';
                         }
                         const catInfo = CATEGORY_LABELS[item.category] || CATEGORY_LABELS.other;
                         const photoHtml = item.photo
-                            ? `<img src="${item.photo}" onclick="openLightbox('${item.photo}')" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 cursor-pointer">`
-                            : `<div class="w-16 h-16 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${catInfo.icon}</div>`;
-
-                        return `<article class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3 hover:border-slate-300 transition-colors">
+                            ? `<img src="${item.photo}" onclick="openLightbox('${item.photo}')" class="w-16 h-16 rounded-2xl object-cover border border-slate-200 shrink-0 cursor-pointer">`
+                            : `<div class="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${catInfo.icon}</div>`;
+                        return `<article class="bg-white p-4 rounded-2xl border ${borderClass} shadow-sm flex flex-col gap-3 hover:shadow-md transition-shadow">
                             <div class="flex items-start gap-3">
                                 ${photoHtml}
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-start justify-between gap-2">
-                                        <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(item.name)}</h3>
+                                        <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</h3>
                                         <span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap shrink-0 ${badgeClass}">${badgeText}</span>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-slate-500">
@@ -877,7 +818,7 @@
                                         ${item.quantity ? `<span>${escapeHtml(item.quantity)}</span>` : ''}
                                     </div>
                                     <p class="text-[11px] text-slate-400 mt-1 font-mono">📅 ${escapeHtml(item.expiry)}</p>
-                                    ${item.notes ? `<p class="text-xs text-slate-400 mt-1 truncate">${escapeHtml(item.notes)}</p>` : ''}
+                                    ${item.notes ? `<p class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(item.notes)}</p>` : ''}
                                 </div>
                             </div>
                             <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
@@ -897,32 +838,66 @@
             saveSettingsToStorage();
             renderAll();
         }
-
-        function handleSearch(val) {
-            currentSearchQuery = val;
-            renderAll();
-        }
-
-        function setStatusFilter(status) {
-            currentStatusFilter = currentStatusFilter === status ? 'all' : status;
-            renderAll();
-        }
-
-        function setCategoryFilter(cat) {
-            currentCategoryFilter = cat;
-            renderAll();
-        }
+        function handleSearch(val) { currentSearchQuery = val; renderAll(); }
+        function setStatusFilter(status) { currentStatusFilter = currentStatusFilter === status ? 'all' : status; renderAll(); }
+        function setCategoryFilter(cat) { currentCategoryFilter = cat; renderAll(); }
 
         // ============================================================
-        // 6. 新增 / 編輯 / 消耗 CRUD
+        // 6. 新增 / 編輯 / 消耗 CRUD 與自動分類
         // ============================================================
+        function autoDetectCategory(text) {
+            if (!text) return 'other';
+            if (/冷凍|冷冻|冰櫃|冰柜|水餃|水饺|雪糕|冰淇淋|冰棒|冷凍肉|frozen/i.test(text)) {
+                return 'freezer';
+            }
+            if (/奶|乳|優格|酸奶|養樂多|起司|芝士|黃油|奶油|milk|yogurt|cheese/i.test(text)) {
+                return 'dairy';
+            }
+            if (/飲料|饮料|果汁|茶|咖啡|可樂|可乐|汽水|豆漿|豆浆|醬油|酱油|油|鹽|盐|糖|調味料|调味料|juice|drink|sauce/i.test(text)) {
+                return 'beverage';
+            }
+            if (/菜|果|蘋果|苹果|香蕉|草莓|橘子|橙|葡萄|番茄|西紅柿|黃瓜|黄瓜|生菜|菠菜|青菜|fruit|veg/i.test(text)) {
+                return 'produce';
+            }
+            if (/肉|雞|鸡|牛|豬|猪|魚|鱼|蝦|虾|蟹|貝|贝|海鮮|海鲜|火腿|香腸|香肠|meat|chicken|beef|pork|fish|shrimp/i.test(text)) {
+                return 'meat';
+            }
+            if (/餅乾|饼干|零食|薯片|巧克力|糖果|堅果|坚果|麵包|面包|蛋糕|常溫|常温|米|麵|面|泡麵|泡面|罐頭|罐头|乾貨|干货|snack|cookie|chip|candy|pantry/i.test(text)) {
+                return 'pantry';
+            }
+            return 'other';
+        }
+
+        function handleItemNameAutoCategory(nameVal) {
+            if (document.getElementById('item-id').value) return;
+            const detected = autoDetectCategory(nameVal);
+            if (detected !== 'other') {
+                document.getElementById('item-category').value = detected;
+            }
+        }
+
+        async function autoCategorizeAllExistingItems() {
+            let changedCount = 0;
+            items = items.map(item => {
+                const detected = autoDetectCategory(item.name);
+                if (detected !== item.category) {
+                    changedCount++;
+                    return { ...item, category: detected };
+                }
+                return item;
+            });
+            await saveItemsToStorage();
+            renderAll();
+            showToast(changedCount > 0 ? `✨ 已自動重新分類 ${changedCount} 筆食品` : 'ℹ️ 所有食品分類皆已是最合適的類別');
+        }
+
         function openAddModal(prefill = {}) {
             document.getElementById('modal-title').textContent = '新增食品';
             document.getElementById('item-id').value = '';
             document.getElementById('item-name').value = prefill.name || '';
             document.getElementById('item-quantity').value = prefill.quantity || '';
             document.getElementById('item-barcode').value = prefill.barcode || '';
-            document.getElementById('item-category').value = prefill.category || 'other';
+            document.getElementById('item-category').value = prefill.category || autoDetectCategory(prefill.name || '');
             const defaultExpiry = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
             document.getElementById('item-expiry').value = prefill.expiry || defaultExpiry;
             document.getElementById('item-notes').value = prefill.notes || '';
