@@ -1108,37 +1108,101 @@
         // ============================================================
         // 9. 語音智能錄入 (Web Speech API)
         // ============================================================
-        function startVoiceInput() {
+        async function startVoiceInput() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRecognition) {
-                showToast('此瀏覽器不支援語音辨識');
+                showToast('此瀏覽器不支援語音辨識，請改用手動或掃碼');
                 return;
             }
-            document.getElementById('voice-overlay').classList.remove('hidden');
-            document.getElementById('voice-transcript').textContent = '...';
-            voiceRecognition = new SpeechRecognition();
-            voiceRecognition.lang = settings.lang === 'en' ? 'en-US' : 'zh-TW';
-            voiceRecognition.interimResults = true;
-            voiceRecognition.continuous = false;
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                showToast('手機端語音辨識需要 HTTPS 安全連線');
+                return;
+            }
 
-            voiceRecognition.onresult = (event) => {
-                const transcript = Array.from(event.results).map(r => r[0].transcript).join('');
-                document.getElementById('voice-transcript').textContent = transcript;
-                if (event.results[0].isFinal) {
-                    stopVoiceInput();
-                    parseVoiceText(transcript);
+            // 手機端先顯式請求麥克風權限，避免 Web Speech API 靜默失敗
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    stream.getTracks().forEach(track => track.stop());
+                } catch (permErr) {
+                    showToast('請先允許瀏覽器存取麥克風權限');
+                    return;
                 }
-            };
-            voiceRecognition.onerror = () => {
+            }
+
+            stopVoiceInput();
+            document.getElementById('voice-overlay').classList.remove('hidden');
+            document.getElementById('voice-status-text').textContent = '正在喚醒麥克風...';
+            document.getElementById('voice-transcript').textContent = '...';
+
+            try {
+                voiceRecognition = new SpeechRecognition();
+                voiceRecognition.lang = settings.lang === 'en' ? 'en-US' : (settings.lang === 'zh-CN' ? 'zh-CN' : 'zh-TW');
+                voiceRecognition.interimResults = true;
+                voiceRecognition.continuous = false;
+                voiceRecognition.maxAlternatives = 1;
+
+                let latestTranscript = '';
+                let handledFinal = false;
+
+                voiceRecognition.onaudiostart = () => {
+                    document.getElementById('voice-status-text').textContent = '正在聆聽... 請說例如「純牛奶 2瓶 7天後過期」';
+                };
+
+                voiceRecognition.onresult = (event) => {
+                    let interim = '';
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const res = event.results[i];
+                        const txt = res[0]?.transcript || '';
+                        if (res.isFinal) {
+                            latestTranscript += txt;
+                            handledFinal = true;
+                        } else {
+                            interim += txt;
+                        }
+                    }
+                    const displayText = (latestTranscript + interim).trim();
+                    if (displayText) {
+                        document.getElementById('voice-transcript').textContent = displayText;
+                    }
+                    if (handledFinal && latestTranscript.trim()) {
+                        stopVoiceInput();
+                        parseVoiceText(latestTranscript.trim());
+                    }
+                };
+
+                voiceRecognition.onerror = (event) => {
+                    const errCode = event?.error || '';
+                    stopVoiceInput();
+                    if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+                        showToast('麥克風權限被拒絕，請至瀏覽器設定開啟');
+                    } else if (errCode === 'no-speech') {
+                        showToast('未偵測到語音，請再試一次');
+                    } else if (errCode === 'network') {
+                        showToast('語音服務連線失敗，請檢查網路');
+                    } else {
+                        showToast(`語音辨識中斷 (${errCode || '未知錯誤'})`);
+                    }
+                };
+
+                voiceRecognition.onend = () => {
+                    const pendingText = latestTranscript.trim();
+                    stopVoiceInput();
+                    if (!handledFinal && pendingText) {
+                        parseVoiceText(pendingText);
+                    }
+                };
+
+                voiceRecognition.start();
+            } catch (err) {
                 stopVoiceInput();
-                showToast('語音辨識失敗或未授權麥克風');
-            };
-            voiceRecognition.start();
+                showToast('無法啟動語音輸入，請改用鍵盤聽寫');
+            }
         }
 
         function stopVoiceInput() {
             if (voiceRecognition) {
-                voiceRecognition.stop();
+                try { voiceRecognition.abort(); } catch (e) {}
                 voiceRecognition = null;
             }
             document.getElementById('voice-overlay').classList.add('hidden');
