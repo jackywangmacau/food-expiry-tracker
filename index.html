@@ -1136,19 +1136,93 @@
         }
 
         function parseVoiceText(text) {
-            let days = 7;
-            const daysMatch = text.match(/(\d+)\s*(天|日|days?)/i);
-            if (daysMatch) days = parseInt(daysMatch[1], 10);
-            const expiry = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+            // 1. 將常見中文數字轉為阿拉伯數字，方便後續正則提取
+            const cnNumMap = { '零':0, '一':1, '二':2, '兩':2, '两':2, '三':3, '四':4, '五':5, '六':6, '七':7, '八':8, '九':9 };
+            let working = text.replace(/十([一二三四五六七八九]?)/g, (_, d) => d ? String(10 + cnNumMap[d]) : '10')
+                              .replace(/[零一二兩两三四五六七八九]/g, ch => cnNumMap[ch] !== undefined ? String(cnNumMap[ch]) : ch);
 
+            // 2. 辨識到期日期（絕對日期優先，再辨識相對日期）
+            let expiry = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+            const today = new Date();
+            const absDateMatch = working.match(/(?:(\d{4})\s*[年\/\-]\s*)?(\d{1,2})\s*[月\/\-]\s*(\d{1,2})\s*[日號号]?/);
+            const relDaysMatch = working.match(/(\d+)\s*(?:天|日|days?)(?:\s*[後后]|到期|過期|过期)?/i);
+            const relWeeksMatch = working.match(/(\d+)\s*(?:週|周|星期|禮拜|礼拜|weeks?)(?:\s*[後后]|到期|過期|过期)?/i);
+            const relMonthsMatch = working.match(/(\d+)\s*(?:個?月|months?)(?:\s*[後后]|到期|過期|过期)?/i);
+
+            if (absDateMatch && (working.includes('月') || absDateMatch[1] || working.includes('/'))) {
+                const year = absDateMatch[1] ? parseInt(absDateMatch[1], 10) : today.getFullYear();
+                const month = parseInt(absDateMatch[2], 10);
+                const day = parseInt(absDateMatch[3], 10);
+                if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                    const target = new Date(year, month - 1, day);
+                    if (!absDateMatch[1] && target < new Date(today.getFullYear(), today.getMonth(), today.getDate())) {
+                        target.setFullYear(year + 1);
+                    }
+                    expiry = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+                    working = working.replace(absDateMatch[0], '');
+                }
+            } else if (/大[後后]天/.test(working)) {
+                expiry = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
+                working = working.replace(/大[後后]天/g, '');
+            } else if (/[後后]天/.test(working)) {
+                expiry = new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0];
+                working = working.replace(/[後后]天/g, '');
+            } else if (/明天/.test(working)) {
+                expiry = new Date(Date.now() + 1 * 86400000).toISOString().split('T')[0];
+                working = working.replace(/明天/g, '');
+            } else if (/今天/.test(working)) {
+                expiry = today.toISOString().split('T')[0];
+                working = working.replace(/今天/g, '');
+            } else if (/半個?月/.test(working)) {
+                expiry = new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0];
+                working = working.replace(/半個?月/g, '');
+            } else if (relDaysMatch) {
+                const days = parseInt(relDaysMatch[1], 10);
+                expiry = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+                working = working.replace(relDaysMatch[0], '');
+            } else if (relWeeksMatch) {
+                const weeks = parseInt(relWeeksMatch[1], 10);
+                expiry = new Date(Date.now() + weeks * 7 * 86400000).toISOString().split('T')[0];
+                working = working.replace(relWeeksMatch[0], '');
+            } else if (relMonthsMatch) {
+                const months = parseInt(relMonthsMatch[1], 10);
+                const target = new Date(today.getFullYear(), today.getMonth() + months, today.getDate());
+                expiry = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+                working = working.replace(relMonthsMatch[0], '');
+            }
+
+            // 3. 辨識數量與單位
+            let quantity = '';
+            const qtyMatch = working.match(/(\d+(?:\.\d+)?)\s*(瓶|盒|袋|包|個|个|罐|支|條|条|串|顆|颗|粒|片|塊|块|公斤|克|斤|公升|升|毫升|kg|g|ml|l|bottles?|packs?|boxes?|cans?|pcs?)/i);
+            if (qtyMatch) {
+                quantity = `${qtyMatch[1]}${qtyMatch[2]}`;
+                working = working.replace(qtyMatch[0], '');
+            }
+
+            // 4. 辨識存放分類
             let category = 'fridge';
-            if (/冷凍|冷冻|冰櫃|freezer/i.test(text)) category = 'freezer';
-            else if (/常溫|常温|櫥櫃|pantry/i.test(text)) category = 'pantry';
-            else if (/菜|果|fruit|veg/i.test(text)) category = 'produce';
-            else if (/奶|乳|飲|milk/i.test(text)) category = 'dairy';
+            if (/冷凍|冷冻|冰櫃|冰柜|水餃|水饺|雪糕|冰淇淋|冰棒|冷凍肉|frozen/i.test(text)) {
+                category = 'freezer';
+            } else if (/奶|乳|優格|酸奶|養樂多|飲料|饮料|果汁|茶|咖啡|可樂|可乐|汽水|豆漿|豆浆|milk|yogurt|juice|drink/i.test(text)) {
+                category = 'dairy';
+            } else if (/菜|果|蘋果|苹果|香蕉|草莓|橘子|橙|葡萄|番茄|西紅柿|黃瓜|黄瓜|生菜|菠菜|青菜|fruit|veg/i.test(text)) {
+                category = 'produce';
+            } else if (/餅乾|饼干|零食|薯片|巧克力|糖果|堅果|坚果|麵包|面包|蛋糕|snack|cookie|chip|candy/i.test(text)) {
+                category = 'snack';
+            } else if (/常溫|常温|櫥櫃|橱柜|米|麵|面|泡麵|泡面|罐頭|罐头|醬油|酱油|油|鹽|盐|糖|調味料|调味料|乾貨|干货|pantry/i.test(text)) {
+                category = 'pantry';
+            } else if (/肉|雞|鸡|牛|豬|猪|魚|鱼|蝦|虾|蛋|豆腐|火腿|香腸|香肠|meat|chicken|beef|pork|fish|egg/i.test(text)) {
+                category = 'fridge';
+            }
 
-            const name = text.replace(/\d+\s*(天|日|後|后|到期|過期|过期|days?).*/gi, '').trim() || text;
-            openAddModal({ name, category, expiry });
+            // 5. 清理日期與語氣詞，保留乾淨的食品名稱
+            const name = working
+                .replace(/(?:到期|過期|过期|保質期|保质期|期限|有效期|後|后|expires?\s*(?:in|on)?)/gi, '')
+                .replace(/[，,。；;：:]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim() || text.trim();
+
+            openAddModal({ name, quantity, category, expiry });
         }
 
         // ============================================================
