@@ -398,6 +398,8 @@
         let firebaseEventSource = null;
         let isApplyingRemoteUpdate = false;
         let voiceRecognition = null;
+        let isVoiceStarting = false;
+        let voiceSessionId = 0;
 
         const CATEGORY_LABELS = {
             all: { 'zh-TW': '全部', 'zh-CN': '全部', 'en': 'All', icon: '📦' },
@@ -1108,7 +1110,7 @@
         // ============================================================
         // 9. 語音智能錄入 (Web Speech API)
         // ============================================================
-        async function startVoiceInput() {
+        function startVoiceInput() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRecognition) {
                 showToast('此瀏覽器不支援語音辨識，請改用手動或掃碼');
@@ -1118,94 +1120,113 @@
                 showToast('手機端語音辨識需要 HTTPS 安全連線');
                 return;
             }
+            if (isVoiceStarting || voiceRecognition) {
+                stopVoiceInput();
+                return;
+            }
 
-            // 手機端先顯式請求麥克風權限，避免 Web Speech API 靜默失敗
-            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    stream.getTracks().forEach(track => track.stop());
-                } catch (permErr) {
-                    showToast('請先允許瀏覽器存取麥克風權限');
+            isVoiceStarting = true;
+            const sessionId = ++voiceSessionId;
+            const overlay = document.getElementById('voice-overlay');
+            const statusEl = document.getElementById('voice-status-text');
+            const transcriptEl = document.getElementById('voice-transcript');
+            if (overlay) overlay.classList.remove('hidden');
+            if (statusEl) statusEl.textContent = '正在喚醒麥克風...';
+            if (transcriptEl) transcriptEl.textContent = '...';
+
+            // 延遲一幀啟動，避免與點擊事件/先前音訊工作階段重疊導致 Android 閃退
+            setTimeout(() => {
+                if (sessionId !== voiceSessionId) {
+                    isVoiceStarting = false;
                     return;
                 }
-            }
+                try {
+                    const recognition = new SpeechRecognition();
+                    recognition.lang = settings.lang === 'en' ? 'en-US' : (settings.lang === 'zh-CN' ? 'zh-CN' : 'zh-TW');
+                    recognition.interimResults = true;
+                    recognition.continuous = false;
+                    recognition.maxAlternatives = 1;
 
-            stopVoiceInput();
-            document.getElementById('voice-overlay').classList.remove('hidden');
-            document.getElementById('voice-status-text').textContent = '正在喚醒麥克風...';
-            document.getElementById('voice-transcript').textContent = '...';
+                    let latestTranscript = '';
+                    let handledFinal = false;
 
-            try {
-                voiceRecognition = new SpeechRecognition();
-                voiceRecognition.lang = settings.lang === 'en' ? 'en-US' : (settings.lang === 'zh-CN' ? 'zh-CN' : 'zh-TW');
-                voiceRecognition.interimResults = true;
-                voiceRecognition.continuous = false;
-                voiceRecognition.maxAlternatives = 1;
+                    recognition.onaudiostart = () => {
+                        if (sessionId !== voiceSessionId) return;
+                        isVoiceStarting = false;
+                        if (statusEl) statusEl.textContent = '正在聆聽... 請說例如「純牛奶 2瓶 7天後過期」';
+                    };
 
-                let latestTranscript = '';
-                let handledFinal = false;
-
-                voiceRecognition.onaudiostart = () => {
-                    document.getElementById('voice-status-text').textContent = '正在聆聽... 請說例如「純牛奶 2瓶 7天後過期」';
-                };
-
-                voiceRecognition.onresult = (event) => {
-                    let interim = '';
-                    for (let i = event.resultIndex; i < event.results.length; i++) {
-                        const res = event.results[i];
-                        const txt = res[0]?.transcript || '';
-                        if (res.isFinal) {
-                            latestTranscript += txt;
-                            handledFinal = true;
-                        } else {
-                            interim += txt;
+                    recognition.onresult = (event) => {
+                        if (sessionId !== voiceSessionId) return;
+                        let interim = '';
+                        for (let i = event.resultIndex; i < event.results.length; i++) {
+                            const res = event.results[i];
+                            const txt = res[0]?.transcript || '';
+                            if (res.isFinal) {
+                                latestTranscript += txt;
+                                handledFinal = true;
+                            } else {
+                                interim += txt;
+                            }
                         }
-                    }
-                    const displayText = (latestTranscript + interim).trim();
-                    if (displayText) {
-                        document.getElementById('voice-transcript').textContent = displayText;
-                    }
-                    if (handledFinal && latestTranscript.trim()) {
+                        const displayText = (latestTranscript + interim).trim();
+                        if (displayText && transcriptEl) transcriptEl.textContent = displayText;
+                        if (handledFinal && latestTranscript.trim()) {
+                            const finalText = latestTranscript.trim();
+                            stopVoiceInput();
+                            parseVoiceText(finalText);
+                        }
+                    };
+
+                    recognition.onerror = (event) => {
+                        if (sessionId !== voiceSessionId) return;
+                        const errCode = event?.error || '';
                         stopVoiceInput();
-                        parseVoiceText(latestTranscript.trim());
-                    }
-                };
+                        if (errCode === 'aborted') return;
+                        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+                            showToast('麥克風權限被拒絕，請至瀏覽器設定開啟');
+                        } else if (errCode === 'no-speech') {
+                            showToast('未偵測到語音，請再試一次');
+                        } else if (errCode === 'audio-capture') {
+                            showToast('找不到可用的麥克風，請檢查裝置');
+                        } else if (errCode === 'network') {
+                            showToast('語音服務連線失敗，請檢查網路');
+                        } else {
+                            showToast(`語音辨識中斷 (${errCode || '未知錯誤'})`);
+                        }
+                    };
 
-                voiceRecognition.onerror = (event) => {
-                    const errCode = event?.error || '';
+                    recognition.onend = () => {
+                        if (sessionId !== voiceSessionId) return;
+                        const pendingText = latestTranscript.trim();
+                        voiceRecognition = null;
+                        isVoiceStarting = false;
+                        if (overlay) overlay.classList.add('hidden');
+                        if (!handledFinal && pendingText) {
+                            parseVoiceText(pendingText);
+                        }
+                    };
+
+                    voiceRecognition = recognition;
+                    recognition.start();
+                } catch (err) {
                     stopVoiceInput();
-                    if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-                        showToast('麥克風權限被拒絕，請至瀏覽器設定開啟');
-                    } else if (errCode === 'no-speech') {
-                        showToast('未偵測到語音，請再試一次');
-                    } else if (errCode === 'network') {
-                        showToast('語音服務連線失敗，請檢查網路');
-                    } else {
-                        showToast(`語音辨識中斷 (${errCode || '未知錯誤'})`);
-                    }
-                };
-
-                voiceRecognition.onend = () => {
-                    const pendingText = latestTranscript.trim();
-                    stopVoiceInput();
-                    if (!handledFinal && pendingText) {
-                        parseVoiceText(pendingText);
-                    }
-                };
-
-                voiceRecognition.start();
-            } catch (err) {
-                stopVoiceInput();
-                showToast('無法啟動語音輸入，請改用鍵盤聽寫');
-            }
+                    showToast('無法啟動語音輸入，請改用鍵盤聽寫');
+                }
+            }, 80);
         }
 
         function stopVoiceInput() {
-            if (voiceRecognition) {
-                try { voiceRecognition.abort(); } catch (e) {}
-                voiceRecognition = null;
+            voiceSessionId++;
+            isVoiceStarting = false;
+            const current = voiceRecognition;
+            voiceRecognition = null;
+            if (current) {
+                try { current.onresult = null; current.onerror = null; current.onend = null; } catch (e) {}
+                try { current.stop(); } catch (e) {}
             }
-            document.getElementById('voice-overlay').classList.add('hidden');
+            const overlay = document.getElementById('voice-overlay');
+            if (overlay) overlay.classList.add('hidden');
         }
 
         function parseVoiceText(text) {
