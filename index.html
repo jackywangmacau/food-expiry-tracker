@@ -59,10 +59,6 @@
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-                <!-- 語音快速錄入 -->
-                <button id="voice-quick-btn" onclick="startVoiceInput()" class="relative p-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 transition-colors" title="語音錄入">
-                    <i data-lucide="mic" class="w-4 h-4"></i>
-                </button>
                 <!-- 語言切換 -->
                 <button id="lang-btn" onclick="toggleLanguage()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
                     繁體
@@ -123,6 +119,10 @@
                 <button onclick="openScannerModal()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium flex items-center justify-center gap-1.5 shadow-sm transition-colors">
                     <i data-lucide="scan-barcode" class="w-4 h-4"></i>
                     <span id="label-scan-btn">掃碼</span>
+                </button>
+                <button id="voice-quick-btn" onclick="startVoiceInput()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium flex items-center justify-center gap-1.5 shadow-sm transition-colors" title="語音錄入">
+                    <i data-lucide="mic" class="w-4 h-4"></i>
+                    <span id="label-voice-btn">語音</span>
                 </button>
                 <button onclick="openAddModal()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium flex items-center justify-center gap-1.5 shadow-sm transition-colors">
                     <i data-lucide="plus" class="w-4 h-4"></i>
@@ -414,24 +414,24 @@
             'zh-TW': {
                 title: '食品保質期管家', langBtn: '繁體',
                 total: '全部食品', fresh: '新鮮正常', expiring: '即將到期', expired: '已經過期',
-                scan: '掃碼', add: '新增', search: '搜尋食品名稱、條碼或備註...',
-                emptyTitle: '目前沒有食品記錄', emptyDesc: '點擊「新增」、「掃碼」或麥克風按鈕開始記錄吧！',
+                scan: '掃碼', voice: '語音', add: '新增', search: '搜尋食品名稱、條碼或備註...',
+                emptyTitle: '目前沒有食品記錄', emptyDesc: '點擊「新增」、「掃碼」或「語音」按鈕開始記錄吧！',
                 consumed: '已消耗', edit: '編輯', daysLeft: '剩 {n} 天', today: '今天到期', overdue: '過期 {n} 天',
                 localMode: '單機模式', syncing: '連線同步中...', synced: '家庭同步中'
             },
             'zh-CN': {
                 title: '食品保质期管家', langBtn: '简体',
                 total: '全部食品', fresh: '新鲜正常', expiring: '即将到期', expired: '已经过期',
-                scan: '扫码', add: '新增', search: '搜索食品名称、条码或备注...',
-                emptyTitle: '目前没有食品记录', emptyDesc: '点击「新增」、「扫码」或麦克风按钮开始记录吧！',
+                scan: '扫码', voice: '语音', add: '新增', search: '搜索食品名称、条码或备注...',
+                emptyTitle: '目前没有食品记录', emptyDesc: '点击「新增」、「扫码」或「语音」按钮开始记录吧！',
                 consumed: '已消耗', edit: '编辑', daysLeft: '剩 {n} 天', today: '今天到期', overdue: '过期 {n} 天',
                 localMode: '单机模式', syncing: '连线同步中...', synced: '家庭同步中'
             },
             'en': {
                 title: 'Food Expiry Tracker', langBtn: 'EN',
                 total: 'Total', fresh: 'Fresh', expiring: 'Expiring', expired: 'Expired',
-                scan: 'Scan', add: 'Add', search: 'Search food, barcode or notes...',
-                emptyTitle: 'No food items yet', emptyDesc: 'Tap Add, Scan or Mic to start tracking!',
+                scan: 'Scan', voice: 'Voice', add: 'Add', search: 'Search food, barcode or notes...',
+                emptyTitle: 'No food items yet', emptyDesc: 'Tap Add, Scan or Voice to start tracking!',
                 consumed: 'Done', edit: 'Edit', daysLeft: '{n}d left', today: 'Today', overdue: '{n}d ago',
                 localMode: 'Local Mode', syncing: 'Syncing...', synced: 'Family Synced'
             }
@@ -735,6 +735,7 @@
             if (el('label-stat-expiring')) el('label-stat-expiring').textContent = t.expiring;
             if (el('label-stat-expired')) el('label-stat-expired').textContent = t.expired;
             if (el('label-scan-btn')) el('label-scan-btn').textContent = t.scan;
+            if (el('label-voice-btn')) el('label-voice-btn').textContent = t.voice;
             if (el('label-add-btn')) el('label-add-btn').textContent = t.add;
             if (el('search-input')) el('search-input').placeholder = t.search;
             if (el('empty-title')) el('empty-title').textContent = t.emptyTitle;
